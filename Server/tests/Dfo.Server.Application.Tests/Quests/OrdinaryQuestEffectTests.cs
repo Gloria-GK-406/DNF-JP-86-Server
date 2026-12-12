@@ -154,7 +154,7 @@ public sealed class OrdinaryQuestEffectTests
         using var shop = Shop(services =>
         {
             services.AddSingleton<IQuestContentRuleService>(rules);
-            services.AddSingleton(TestRequired.Absent<ILuckyCharacterEventQuery>((_, args) =>
+            services.AddSingleton(TestRequired.Absent<ILuckyCharacterPeriodSource>((_, args) =>
             {
                 Assert.Equal(at, Assert.IsType<DateTimeOffset>(args![0]));
                 return ValueTask.FromResult(new LuckyCharacterPeriod(1, [12]));

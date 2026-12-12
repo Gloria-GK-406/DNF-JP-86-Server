@@ -12,7 +12,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoNativeDomainService(BingoNativeSettings settings, BingoNativeRuleService rules,
+internal sealed class BingoNativeDomainService(BingoNativeRuleService rules,
     IBingoNativePersistence persistence, IEventPersistence events, IEventPeriodRuleService periods,
     IDailyResetRuleService days, ICharacterBusinessInventoryDomainService inventory, IOpeningInventoryDomainService opening,
     IItemDeliveryDomainService delivery, ITownAreaDomainService town, ICharacterActivityAdmission admission, TimeProvider clock)
@@ -86,7 +86,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
         var opened = await OpenAsync(player, config, round, slot, item, at, footprint, ct).ConfigureAwait(false);
         if (opened.Status != BingoNativeStatus.Ok)
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
-        return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { BingoNative = opened };
+        return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { Outcome = new BingoBoxOpened(opened) };
     }
 
     internal async ValueTask RecordClearAsync(AccountId account, EventConfiguration config,
@@ -139,8 +139,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
         return rules.ForDay(progress, day);
     }
 
-    private bool CanPlay(SelectedSessionIdentity player) => settings.Enabled
-        && town.Find(player.CharacterId)?.Session == player
+    private bool CanPlay(SelectedSessionIdentity player) => town.Find(player.CharacterId)?.Session == player
         && admission.Conflict(ActivityAdmission.TownItemAction, player) is null;
 
     private static bool IsUsableBox(ItemReference item, DateTimeOffset at) =>
@@ -149,7 +148,6 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
 
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset at, CancellationToken ct)
     {
-        if (!settings.Enabled) return null;
         var config = await events.ConfigurationAsync(BingoEvent.Definition.EventId, ct).ConfigureAwait(false);
         return config is not null && periods.IsActive(config, at) && await rules.HasBoardAsync(ct).ConfigureAwait(false)
             ? config : null;

@@ -10,20 +10,20 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, IItemPlacementRuleService items, ITownDefinitionSource towns)
+internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, IItemPlacementRuleService items)
 {
     private const int MinimumLevel = 20;
     private const int Axe = 10006460;
     private const int Fragment = 10006464;
     private const int Candy = 10006461;
-    private const int FarmerNpcId = 20108;
+    internal const int FarmerNpcId = 20108;
     private const byte PlazaTown = 2;
     private const byte PlazaArea = 2;
     private const CharacterActivity TownMutationConflicts = CharacterActivity.TradeAccepted
         | CharacterActivity.PrivateStall | CharacterActivity.ExpertStoreOfSession;
 
     private static IReadOnlyList<int> BuffTiers { get; } = Array.AsReadOnly(new[] { 1093, 1094, 1095, 1096 });
-    private static readonly TownNpcPlacement[] TownNpcs =
+    internal static readonly TownNpcPlacement[] TownNpcs =
     [
         new(PlazaTown, PlazaArea, new(680, 210) { NpcId = FarmerNpcId }, FacesLeft: false),
         new(PlazaTown, PlazaArea, new(800, 210) { NpcId = 20109 }, FacesLeft: true),
@@ -65,9 +65,7 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
         && CanParticipate(level) && run.Layout.BasisLevel > 0 && Math.Abs(level - (int)run.Layout.BasisLevel) <= 5
             ? new(Axe, 1) : null;
 
-    internal HugePumpkinExchange ExchangeFor(HugePumpkinAction action) => action == HugePumpkinAction.Hit
-        ? new(Axe, new(Fragment, 1), HugePumpkinOutcome.NoAxe)
-        : new(Fragment, new(Candy, 1), HugePumpkinOutcome.NoFragment);
+    internal HugePumpkinExchange HitExchange { get; } = new(Axe, new(Fragment, 1), HugePumpkinOutcome.NoAxe);
 
     internal HugePumpkinHit ApplyHit(int hp, HugePumpkinSeasonRules rules)
     {
@@ -87,15 +85,6 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
         return new(BuffTiers[last - bandFromLeft], BuffTiers);
     }
 
-    internal async ValueTask<IReadOnlyList<TownNpcPlacement>> DynamicPlacementsAsync(CancellationToken ct)
-    {
-        var town = await towns.GetAsync(PlazaTown, ct).ConfigureAwait(false);
-        if (town?.AreaAt(PlazaArea) is not { } plaza) return [];
-
-        // Underfoot's plaza has a single map script. GetNpcIdsAsync also follows map imports.
-        var staticNpcs = await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false);
-        return TownNpcs.Where(npc => !staticNpcs.Contains(npc.Position.NpcId)).ToArray();
-    }
 }
 
 internal sealed record HugePumpkinSeasonRules(int MaximumHp, int StageCandy);

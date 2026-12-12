@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
@@ -11,7 +10,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class TauKingdomDomainService(ITauKingdomRuleService rules,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
-    IDungeonVisitDomainService visits, ICharacterDomainService characters, IEventManagementDomainService activities,
+    IDungeonVisitDomainService visits, ICharacterDomainService characters, IContentGate gate,
     IDailyRefillConfigurationDomainService refills, IDailyRefillDomainService refill,
     ISelectedSessionDomainService sessions,
     IEventService events, TimeProvider clock) : ITauKingdomDomainService
@@ -24,7 +23,7 @@ internal sealed class TauKingdomDomainService(ITauKingdomRuleService rules,
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (context.Facts.Difficulty != DungeonDifficulty.Normal)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
-        if (!await activities.IsOpenAsync<TauKingdomEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         TauKingdomDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

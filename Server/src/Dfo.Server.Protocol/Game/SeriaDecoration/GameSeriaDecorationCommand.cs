@@ -35,7 +35,7 @@ internal sealed class GameSeriaDecorationCommandHandler(ISelectedSessionDomainSe
             async (unit, token) =>
             {
                 unit.Footprint.DemandActive(selected.Recipient.Session);
-                var result = await decoration.DecorateAsync(selected.Recipient.Session, slot, null, token).ConfigureAwait(false);
+                var result = await decoration.DecorateAsync(selected.Recipient.Session, slot, token).ConfigureAwait(false);
                 if (result.Debit is not null) unit.Footprint.RecordInventorySlots(selected.Recipient.Session, [slot]);
                 return result;
             }, ct).ConfigureAwait(false);

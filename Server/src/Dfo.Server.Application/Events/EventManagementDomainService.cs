@@ -6,7 +6,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class EventManagementDomainService(ManagedEventConfigurationDomainService configurations,
-    IManagedEventLifecycleDomainService lifecycle, IEnumerable<IEventInfoEntryDomainService> infoEntries) : IEventManagementDomainService
+    IManagedEventLifecycleDomainService lifecycle, IEnumerable<ITrunkEventInfoDomainService> infoEntries) : IEventManagementDomainService
 {
     private readonly ImmutableArray<RegisteredManagedEvent> events =
         configurations.All.OrderBy(e => e.Definition.EventId).ToImmutableArray();
@@ -38,26 +38,27 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         return await configurations.IsOpenAsync(managedEvent, await configurations.ReadAsync(managedEvent.Definition, ct), now, ct);
     }
 
-    public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
-        (await ReadContributionsAsync(account, now, ct)).Information;
-
     internal async ValueTask<PlayerEventContributions> ReadPlayerContributionsAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         var (information, open) = await ReadContributionsAsync(account, now, ct);
         return new(information,
-            ProjectScheduledRows(open, targets => targets.Dungeons, (id, isOpen) => new ScheduledDungeonState(id, isOpen)),
-            ProjectScheduledRows(open, targets => targets.Activities,
+            ProjectScheduledRows(open, definition => Controlled(definition.ScheduledTargets?.DungeonOrder,
+                definition.ControlledContent?.Dungeons), (id, isOpen) => new ScheduledDungeonState(id, isOpen)),
+            ProjectScheduledRows(open, definition => definition.ScheduledTargets?.Activities,
                 (target, isOpen) => new ScheduledActivityState(target.Category, target.ContentId, isOpen)),
-            ProjectScheduledRows(open, targets => targets.Quests, (id, isOpen) => new ScheduledQuestState(id, isOpen)));
+            ProjectScheduledRows(open, definition => Controlled(definition.ScheduledTargets?.QuestOrder,
+                definition.ControlledContent?.Quests), (id, isOpen) => new ScheduledQuestState(id, isOpen)));
+
+        static ManagedEventScheduledRows<int>? Controlled(int? order, ImmutableArray<int>? content) =>
+            order is { } position ? new(position, content ?? []) : null;
     }
 
     private TState[] ProjectScheduledRows<TTarget, TState>(HashSet<int> open,
-        Func<ManagedEventScheduledTargets, ManagedEventScheduledRows<TTarget>?> selectRows,
+        Func<ManagedEventDefinition, ManagedEventScheduledRows<TTarget>?> selectRows,
         Func<TTarget, bool, TState> project)
     {
         var contributions = events
-            .Select(managedEvent => (managedEvent.Definition.EventId, Rows: managedEvent.Definition.ScheduledTargets is { } targets
-                ? selectRows(targets) : null))
+            .Select(managedEvent => (managedEvent.Definition.EventId, Rows: selectRows(managedEvent.Definition)))
             .OrderBy(contribution => contribution.Rows?.Order);
         var states = new List<TState>();
         foreach (var (eventId, rows) in contributions)
@@ -78,11 +79,12 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         if (account.Value > 0)
             foreach (var managedEvent in events)
             {
-                if (managedEvent.Information is null && managedEvent.Definition.ScheduledTargets is null) continue;
+                if (managedEvent.Definition.ScheduledTargets is null && managedEvent.Definition.Calendar.IsEmpty) continue;
                 var configuration = await configurations.ReadAsync(managedEvent.Definition, ct);
                 if (!await configurations.IsOpenAsync(managedEvent, configuration, now, ct)) continue;
                 open.Add(managedEvent.Definition.EventId);
-                if (managedEvent.Information is { } info) entries.AddRange(info.ProjectInfo(configuration));
+                if (managedEvent.DynamicSurface?.ShowsCalendarTo(account) != false)
+                    entries.AddRange(ManagedEventCalendarProjection.Project(managedEvent, configuration));
             }
         foreach (var provider in infoEntries)
             entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct));

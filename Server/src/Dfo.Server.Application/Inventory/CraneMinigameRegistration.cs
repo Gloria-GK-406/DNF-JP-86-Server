@@ -16,6 +16,7 @@ internal static class CraneMinigameRegistration
             configuration.GetValue<byte>("CraneMinigame:ExchangeIndex")));
         services.TryAddSingleton<CraneMinigameRuleService>();
         services.TryAddSingleton<ICraneExchangeRuleService>(p => p.GetRequiredService<CraneMinigameRuleService>());
+        services.AddSingleton<INpcShopParticipant, CraneShopParticipant>();
         services.TryAddSingleton<CraneMinigameDomainService>();
         services.TryAddSingleton<ICraneMinigameDomainService>(p => p.GetRequiredService<CraneMinigameDomainService>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ITownAreaChangeObserver, CraneMinigameDomainService>(

@@ -32,6 +32,7 @@ internal static class QuestsRegistration
         services.TryAddSingleton<IQuestStateRuleService, QuestStateRuleService>();
         services.TryAddSingleton<IGiantDragonCrystalExchangeDomainService, GiantDragonCrystalExchangeDomainService>();
         services.TryAddSingleton<QuestOfferDomainService>();
+        services.TryAddSingleton<QuestRuleParticipants>();
         services.TryAddSingleton<QuestAvailabilityRuleService>();
         services.TryAddSingleton<IQuestAvailabilityRuleService>(sp => sp.GetRequiredService<QuestAvailabilityRuleService>());
         services.TryAddSingleton<IQuestFactsDomainService, QuestFactsDomainService>();
@@ -54,11 +55,10 @@ internal static class QuestsRegistration
         services.TryAddSingleton<IDailyChallengeDomainService>(sp => sp.GetRequiredService<DailyChallengeDomainService>());
         services.TryAddSingleton<IAwakeningChallengeDomainService, AwakeningChallengeDomainService>();
         services.AddDomainEvent<DailyChallengeChanged>("quest.daily-challenge-changed", 1);
-        services.AddDomainEvent<DailyChallengeDungeonSettled>("quest.daily-challenge-dungeon-settled", 1);
         services.AddDomainEvent<EquipmentDisjointedAtMachine>("inventory.equipment-disjointed-at-machine", 1);
         services.AddDomainEvent<ColorlessSkillCostPaid>("inventory.colorless-skill-cost-paid", 1);
         services.AddDomainEvent<FirstAwakeningUsed>("quest.first-awakening-used", 1);
-        services.AddDomainSubscriber<DailyChallengeDungeonSettled, DailyChallengeProgressSubscriber>("quest.daily-challenge-clear", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.World.DungeonClearSettled, DailyChallengeProgressSubscriber>("quest.daily-challenge-clear", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<Dfo.Server.Abstractions.Achievements.MonsterDefeated, DailyChallengeProgressSubscriber>(
             "quest.daily-challenge-kill", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<EquipmentDisjointedAtMachine, DailyChallengeProgressSubscriber>(

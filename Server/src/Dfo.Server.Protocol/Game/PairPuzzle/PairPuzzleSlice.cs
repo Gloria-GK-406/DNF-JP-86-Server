@@ -78,7 +78,7 @@ internal sealed record PairPuzzleStateMessage(PairPuzzleState State, bool Refres
 
 internal sealed class PairPuzzleLoginParticipant(IPairPuzzleDomainService puzzle, TimeProvider clock) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.PairPuzzleLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginRecords;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         puzzle.RecordLoginAsync(context.Account, context.Character.Progression.Level, clock.GetUtcNow(), ct);
@@ -90,14 +90,7 @@ internal sealed class PairPuzzleClientParticipant(IPairPuzzleDomainService puzzl
         CancellationToken ct)
     {
         if (await puzzle.StateAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new PairPuzzleStateMessage(state)])];
+        return [new([new PairPuzzleStateMessage(state)])];
     }
 }
 

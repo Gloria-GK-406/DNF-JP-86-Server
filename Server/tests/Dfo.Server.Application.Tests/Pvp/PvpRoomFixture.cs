@@ -422,7 +422,7 @@ internal sealed class PvpRoomFixture
                 new TownAreaMembershipChange(TownAreaMembershipChangeKind.Joined, request.Session.CharacterId, null, null), null))]);
         }
 
-        public ValueTask<TownCrossingRefusal?> RefuseCrossingAsync(SelectedSessionIdentity session, CharacterPositionState standing,
+        public ValueTask<TownCrossingDenial?> RefuseCrossingAsync(SelectedSessionIdentity session, CharacterPositionState standing,
             byte townId, byte areaId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>

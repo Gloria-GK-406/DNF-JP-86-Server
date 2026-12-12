@@ -97,6 +97,7 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IInventorySortRuleService, InventorySortRuleService>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Content.IItemTooltipRuleService, ItemTooltipRuleService>();
         services.TryAddSingleton<IInventorySortDomainService, InventorySortDomainService>();
+        services.TryAddSingleton<NpcShopParticipants>();
         services.TryAddSingleton<INpcShopRuleService, NpcShopRuleService>();
         services.TryAddSingleton<INpcShopDomainService, NpcShopDomainService>();
         services.TryAddSingleton<ICeraShopRuleService, CeraShopRuleService>();
@@ -134,6 +135,7 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IEquipmentReinforcementRollSource, EquipmentReinforcementRollSource>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<SelectedSessionIdentity>, ReinforcementPotionBenefits>());
         services.TryAddSingleton<IEquipmentReinforcementDomainService, EquipmentReinforcementDomainService>();
+        services.AddDomainEvent<EquipmentReinforced>("inventory.equipment-reinforced", 1);
         services.TryAddSingleton<IEquipmentEnchantDomainService, EquipmentEnchantDomainService>();
         services.TryAddSingleton<GuardianGemRuleService>();
         services.TryAddSingleton<GuildItemCompoundRuleService>();
@@ -189,6 +191,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IItemCatalogRuleService, ItemCatalogRuleService>();
         services.TryAddSingleton<IItemCatalogDomainService, ItemCatalogDomainService>();
         services.TryAddSingleton<IDailyRefillConfigurationDomainService, DailyRefillConfigurationDomainService>();
+        services.TryAddSingleton<StackableUseParticipants>();
+        services.TryAddSingleton<NpcTeleportDestinations>();
         services.TryAddSingleton<IItemUseEffectDomainService, ItemUseEffectDomainService>();
         services.TryAddSingleton<IItemUseEffectRuleService, ItemUseEffectRuleService>();
         services.TryAddSingleton<IEntryAllowanceItemRuleService, EntryAllowanceItemRuleService>();

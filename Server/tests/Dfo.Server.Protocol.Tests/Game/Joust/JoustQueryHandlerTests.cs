@@ -97,7 +97,7 @@ public sealed class JoustQueryHandlerTests
         var handler = RefreshHandler(session, state);
         for(var i=0;i<2;i++)
         {
-            var messages=await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.DungeonClear()),default);
+            var messages=await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.EventSignal(2208, "claim")),default);
             Assert.DoesNotContain(messages,m=>m is JoustStateMessage or JoustResultsMessage);
             Assert.Single(messages.OfType<JoustBetsMessage>());
             Assert.Single(messages.OfType<JoustInfoMessage>());
@@ -112,7 +112,7 @@ public sealed class JoustQueryHandlerTests
         var state = new JoustState(false,DateTimeOffset.UnixEpoch,JoustPhase.Betting,"round",null,null,null,[],[],0,0,0);
         var session = SelectedSessionIdentity.Create(new(1),new(1),new("schedule-test"),1,10010);
         var handler = RefreshHandler(session, state, [new(3700, open)]);
-        var messages = await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.DungeonClear()),default);
+        var messages = await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.EventSignal(2208, "claim")),default);
         var schedule = Assert.Single(messages.OfType<ScheduledDungeonStateMessage>());
         Assert.Equal((ushort)0x033F,schedule.Type);
         Assert.Equal(new byte[] { 0,0,0,0,value,0,0,0,0x74,0x0E,0,0,0,0,0,0 },schedule.EncodeBody());

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.World;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dfo.Server.Abstractions.Content;
@@ -5,11 +6,13 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
-    IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
+public sealed class LuckyBalloonEvent(IItemPlacementRuleService items, LuckyBalloonRuleService rules) :
+    IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck,
+    IManagedEventDynamicSurface
 {
     internal const int WeeklyResetLimit = 3;
     internal const int CoinItemId = 490002056;
@@ -17,16 +20,27 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
     private const ushort ShopVisibilityEventId = 10002;
     public static ManagedEventDefinition Definition { get; } = new(2356, "lucky-balloon",
         new(0, "initial", false, "8周年幸运气球", "幸运气球", "击败推荐地下城的怪物可获得飞镖礼盒。打完一种颜色获得周年硬币。",
-            "", "", null, null), SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+            "", "", null, null), SupportsNewSeason: true)
     {
-        var parameters = LuckyBalloonParameters.Parse(configuration.Parameters);
-        return [Definition.DetailedInfo(configuration, "lucky balloon/0/0") with
+        Deployment = new("LuckyBalloon") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [
+            new() { LinkKey = "lucky balloon/0/0" },
+            new() { ClientEventId = ShopVisibilityEventId, HasDetail = false },
+        ],
+    };
+
+    public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        rules.ReadEntranceNpcsAsync(townId, areaId, ct);
+
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+    [
+        declared[0] with
         {
-            ClientSettings = [490002058, 490002059, 490002060, 490002061, WeeklyResetLimit, (uint)parameters.ClearsPerReset, 1],
-        }, Definition.DetailedInfo(configuration, "") with { EventId = ShopVisibilityEventId, HasDetail = false }];
-    }
+            ClientSettings = [490002058, 490002059, 490002060, 490002061, WeeklyResetLimit,
+                (uint)LuckyBalloonParameters.Parse(configuration.Parameters).ClearsPerReset, 1],
+        },
+        declared[1],
+    ];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
         JsonSerializer.SerializeToElement(LuckyBalloonParameters.Parse(submitted), LuckyBalloonParameters.Json);
@@ -84,16 +98,5 @@ internal sealed record LuckyBalloonParameters
             || parameters.RewardCountPerColor is < 1 or > 100)
             throw new ArgumentException("幸运气球次数或奖励参数超出范围。");
         return parameters with { DartsPerColorPerClear = null, DailyDartClears = null };
-    }
-}
-
-internal static class LuckyBalloonRegistration
-{
-    internal static IServiceCollection AddLuckyBalloon(this IServiceCollection services)
-    {
-        services.AddManagedEvent<LuckyBalloonEvent>();
-        services.AddSingleton<LuckyBalloonRuleService>();
-        services.AddSingleton<ILuckyBalloonDomainService, LuckyBalloonDomainService>();
-        return services;
     }
 }

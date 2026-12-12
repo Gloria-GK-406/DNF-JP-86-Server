@@ -1,6 +1,6 @@
 # #508 A21 小羊牧场养成候选
 
-[#508 农场](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/508) 是 [#547 第 29 项](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)。任务分支 `task/a21-activity-508` 接通小羊牧场的原生入场和养成流程，普通聊天仅作诊断回退。
+[#508 农场](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/508) 是 [#547 第 29 项](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)。任务分支 `task/a21-activity-508` 接通小羊牧场的原生入场和养成流程。区域聊天不提供牧场指令。
 
 ## 当前规则与候选边界
 
@@ -15,7 +15,7 @@
 | 计时 | 服务端与客户端共用 `event/farmevent.evt` 的 `[max timegage info]`（当前 600 秒）。服务端投影实际经过的秒数，不使用 GM 覆盖或比例换算。缺失或非正数时活动不可用。同一期配置下同一在线选角会话累积，一轮最多囤一次，领 `10006001` 礼盒后重新计时，按游戏日最多 18 次；换会话不累计未采样的离线间隔。 |
 | 商店 | 现存 `itemshop/itemshop.lst` 119 指向萌小狼 NPC 3036，仅开放期牧场内可兑换。现存 `10006002` 需100棉花团，账号每天最多15次，现有通用商店及材料兑换负责扣料和发物品；不复制日服九周年商店货架。 |
 
-账号期次状态存 `event_farm_growth`（主线 v95 → v96），与背包扣料、阶段邮件在同一工作单元。迁移不转换旧试验的虚拟饲料、三阶段或收成历史，也不改既有邮件和角色资产。`!farm` 可作赛丽亚房间内诊断回退，所有操作共用同一领域服务，不存在第二份奖励权威。
+账号期次状态存 `event_farm_growth`（主线 v95 → v96），与背包扣料、阶段邮件在同一工作单元。迁移不转换旧试验的虚拟饲料、三阶段或收成历史，也不改既有邮件和角色资产。
 
 A21 的 `0x02BE` 动作入口和 `0x028B` 候选状态投影已接线。状态投影基于 ClientStatic 读取长度；score、计时、等级、对象 key、等级/进度两字节的业务解释仍须真实客户端确认。禁止将自建测试帧升级为 WireCaptured 或 ClientVerified。现有 PVF 的 `LongevitySymbol` UI 引用属于混合期次残留，未据此改写未知 UI 布局。
 
@@ -24,7 +24,7 @@ A21 的 `0x02BE` 动作入口和 `0x028B` 候选状态投影已接线。状态�
 
 2026-12-09 实机：NPC 可点击但未进入牧场。运行库显示 `event_farm_growth` 已建立账号 4 的初始状态，并寄出24棉花团；未观察到后续养成写入或城镇切换日志。现有 play 补丁虽配置 FrameCapture，却未加载帧记录插件，故不能把应用层日志当作完整线上抓包。
 
-`FarmEvent` 原来只有托管声明与参数，公共 `EVENT_INFO` 聚合明确跳过无 `IManagedEventInfoContribution`、无定时目标的声明。补齐同一管理编号9508的公共活动信息，开放、停用、重开由已有刷新链统一投影。该编号是本服候选日历条目，**不能宣称是 A21 原生活动编号或必然满足入场门**。
+`FarmEvent` 原来只有托管声明与参数，公共 `EVENT_INFO` 聚合明确跳过没有日历行、没有定时目标的声明。补齐同一管理编号9508的公共活动信息，开放、停用、重开由已有刷新链统一投影。该编号是本服候选日历条目，**不能宣称是 A21 原生活动编号或必然满足入场门**。
 
 A21 已登记镜像的入口回调检查内部牧场对象 key `0x32`，随后调用场景准备；同一内对象 key 在客户端对象登记路径中建立。它不同于 `EVENT_INFO` 中的活动身份，未找到证据证明应发送日历编号50。未经证实的 native ID 不加入投影。此次不改变 PVF、养成规则、入场资格或 NPC 放置，只增加公共信息及 Debug 级动作接收状态记录。实机先观察日历和 NPC 点击差异；若仍无入场请求，再继续检查场景准备的本地条件，而不是盲试其他活动编号。
 
@@ -69,7 +69,7 @@ A21 已登记镜像的入口回调检查内部牧场对象 key `0x32`，随后�
 
 - **70Reference。** 读取 `Research/1995chen-dnf/other/等级补丁/70/df_game_r`（SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7`）。检查 ELF `.symtab` 及二进制字符串，匹配 `farmevent`、`farm_event`、`farm` 搭配 `plant/harvest/upgrade/info`、`crop_harvest`，均无命中。在该 70 服务端样本没有找到农场分派、状态、扣料或发奖实现。个人房屋／养树属于另一套身份，详见[70 房屋参考](../../outputs/marriage-housing-20261018/reference/reference.md#5-70-版-df_game_r-与其数据库模板)。
 - **UpstreamReference。** `ServerS4A21@5ea893b6056426d3e0167963d229a2a7efb7376c` 的追踪源码、SQL／配置、工具和文档按名称、数值及农场关键字检索。结果只有 `PacketTypes.cs`、`PacketTypesA21.cs` 的农场两条枚举，与其他消息族的同号项。未见农场处理器、活动声明、状态存储或奖励代码。另查该参照服调试目录 `packet_log*.txt`，仅找到 `CMD 0x02BE 00`，参照原始样本身份见协议页。`ClientEvidence/traces/` 和 A21 NUT 的主题检索未发现可对应农场玩家操作的证据。
-- **CurrentImplementation。** 主线在 [UnansweredReports 注册](../../../Server/src/Dfo.Server.Protocol/Game/UnansweredReports/UnansweredReportsRegistration.cs) 下接收并只记录 `0x02BE`。候选在任务分支接通原生动作 CMD、状态 NOTI，并保留同域服务的聊天回退。开放和参数沿用 [PR #553](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/553) 的托管活动能力。原生牧场 NPC、面板、状态投影和该期奖表仍待真实客户端验证。
+- **CurrentImplementation。** 主线在 [UnansweredReports 注册](../../../Server/src/Dfo.Server.Protocol/Game/UnansweredReports/UnansweredReportsRegistration.cs) 下接收并只记录 `0x02BE`。候选在任务分支接通原生动作 CMD 和状态 NOTI。开放和参数沿用 [PR #553](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/553) 的托管活动能力。原生牧场 NPC、面板、状态投影和该期奖表仍待真实客户端验证。
 
 
 ## 实机接手顺序

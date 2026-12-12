@@ -8,6 +8,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.SlotMachine;
 
@@ -113,13 +114,7 @@ internal sealed class SlotMachineClientParticipant(ISlotMachineDomainService gam
 
         var state = await game.ReadAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         if (state is null && context.Moment != ManagedEventClientMoment.Refresh) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => ManagedEventClientAnchor.RefreshAfterInformation,
-        };
-        return [new(anchor, [new SlotMachineStateMessage(state)])];
+        return [new([new SlotMachineStateMessage(state)])];
     }
 }
 

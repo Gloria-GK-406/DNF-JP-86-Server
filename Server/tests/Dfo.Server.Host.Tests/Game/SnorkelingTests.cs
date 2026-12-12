@@ -133,7 +133,7 @@ public sealed class SnorkelingTests
         Assert.Equal(3, await Held(coral));
         Assert.Equal(1, await Held(ticket));
         await AssertDailyLimit(ticket);
-        await Use(ticket, QuestClearCouponRequest.SnorkelingChanceAction);
+        await Use(ticket, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.ChanceAction);
         Assert.Equal(0, await Held(ticket));
         Assert.Equal(1, (await snorkeling.ReadAsync(account, clock.Now, default))!.Remaining);
         Assert.Equal(1, (await Dive(1))[15]);
@@ -141,7 +141,7 @@ public sealed class SnorkelingTests
         Assert.Equal(6, await Held(coral));
         Assert.Equal(1, (await Buy(SnorkelingContent.UpgradeTicket))[15]);
         Assert.Equal(2, await Held(coral));
-        await Use(SnorkelingContent.UpgradeTicket, QuestClearCouponRequest.SnorkelingUpgradeAction);
+        await Use(SnorkelingContent.UpgradeTicket, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.UpgradeAction);
         Assert.Equal(1, (await snorkeling.ReadAsync(account, clock.Now, default))!.EquipmentLevel);
 
         if (archive is null)
@@ -355,9 +355,9 @@ public sealed class SnorkelingTests
         var day = (await Read(account))!;
         Assert.Equal(6, day.RecommendedClears);
         Assert.Equal(3, day.Remaining);
-        Assert.False(await Use(66, QuestClearCouponRequest.SnorkelingChanceAction));
-        Assert.True(await Use(65, QuestClearCouponRequest.SnorkelingChanceAction));
-        Assert.False(await Use(65, QuestClearCouponRequest.SnorkelingChanceAction));
+        Assert.False(await Use(66, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.ChanceAction));
+        Assert.True(await Use(65, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.ChanceAction));
+        Assert.False(await Use(65, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.ChanceAction));
 
         GmTestPlayers.Cleanup(host, session);
         user = await GmTestPlayers.ConnectAsync(host, 1, port);
@@ -397,8 +397,8 @@ public sealed class SnorkelingTests
             .Count(a => a.Asset is MailAsset.Stackable { ItemId: 490002345, Count: 3 }));
         Assert.Equal(11, (await Read(account))!.TotalDives);
 
-        for (var i = 0; i < 4; i++) Assert.True(await Use(65, QuestClearCouponRequest.SnorkelingUpgradeAction));
-        Assert.False(await Use(65, QuestClearCouponRequest.SnorkelingUpgradeAction));
+        for (var i = 0; i < 4; i++) Assert.True(await Use(65, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.UpgradeAction));
+        Assert.False(await Use(65, Dfo.Server.Protocol.Game.Snorkeling.SnorkelingTicketCoupon.UpgradeAction));
         Assert.Equal(4, (await Read(account))!.EquipmentLevel);
         Assert.Equal(0, (await Read(new(2)))!.EquipmentLevel);
         await Write(() => management.ChangeAsync(new(eventId, 3, "disable"), "test", clock.Now, default));

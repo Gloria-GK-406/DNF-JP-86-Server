@@ -18,16 +18,6 @@ internal sealed class MahjongDomainService(IEventPersistence events,
     IChannelEntryDomainService channels, IItemDeliveryDomainService delivery,
     IEventManagementDomainService managed) : IMahjongDomainService
 {
-    public async ValueTask<TownNpcDisplay?> ReadNpcDisplayAsync(byte town, byte area, int? changedEventId,
-        DateTimeOffset at, CancellationToken ct)
-    {
-        if (changedEventId is not (null or MahjongDefinition.EventId)
-            || !await rules.HasPlazaAsync(town, area, ct).ConfigureAwait(false))
-            return null;
-        return new(MahjongRuleService.TableAt(town, area),
-            await managed.IsOpenAsync<MahjongEvent>(at, ct).ConfigureAwait(false));
-    }
-
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
         CancellationToken ct) =>
         npcId != MahjongRuleService.TableNpc

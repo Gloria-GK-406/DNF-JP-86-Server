@@ -95,11 +95,16 @@ internal static class TestRequired
         new StructuralAdmissionRules(structures);
 
     public static RoundTableQuestPolicy DisabledRoundTableQuests() => new(
-        new(Enabled: false), Absent<IEventManagementDomainService>(), Absent<ICharacterQuestLogDomainService>(),
+        new(Enabled: false), Absent<Dfo.Server.Abstractions.World.IContentGate>(), Absent<ICharacterQuestLogDomainService>(),
         Absent<IOnlineCharacterRuntimeDomainService>(), Absent<ISelectedSessionDomainService>(), TimeProvider.System);
 
-    public static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(
-        new(new(Enabled: false), new(0, 0, 0, 0), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()),
+    /// <summary>The registered quest rules with every event closed, so their quests stay unoffered.</summary>
+    public static Dfo.Server.Application.Quests.QuestRuleParticipants DisabledQuestRules() => new([DisabledGrowthSupportRescue()]);
+
+    private static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(
+        new(new Dfo.Server.Application.Events.ManagedEventDeploymentSwitches(
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()),
+            new(0, 0, 0, 0), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()),
         Absent<IEventManagementDomainService>(),
         Absent<ITownAreaDomainService>(), Absent<Dfo.Server.Abstractions.Persistence.ICharacterDailyCounterTable>(),
         Absent<IDungeonRunCombatDomainService>(), TimeProvider.System);
@@ -112,7 +117,7 @@ internal static class TestRequired
             new Dfo.Server.Application.Characters.AmbientStoreAccess(TransactionScope()), Absent<IItemDomainStore>(),
             Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(),
             Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(),
-            Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobQueryDomainService>(), DisabledRoundTableQuests(), DisabledGrowthSupportRescue());
+            Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobQueryDomainService>(), DisabledRoundTableQuests(), DisabledQuestRules());
 
     private sealed class StructuralAdmissionRules(Dfo.Server.Abstractions.World.IDungeonStructureRuleService structures) : IDungeonAdmissionRuleService
     {

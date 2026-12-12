@@ -4,11 +4,12 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Application.World;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
 public sealed class GuessNumberEvent(GuessNumberRuleService rules)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck
 {
     public const int DigitalBox = 490001893;
     internal const int MinimumLevel = 17;
@@ -25,11 +26,14 @@ public sealed class GuessNumberEvent(GuessNumberRuleService rules)
 
     public static ManagedEventDefinition Definition { get; } = new(2359, "guess-number",
         new(0, "initial", false, "决战人工智能", "猜数", "从城镇底部活动入口打开猜数窗口。",
-            "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GuessNumberSettings()) }, SupportsNewSeason: true);
+            "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GuessNumberSettings()) }, SupportsNewSeason: true)
+    {
+        TownNpcs = [new(Guide)],
+        Deployment = new("GuessNumber") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new()],
+    };
 
     internal static int DigitItem(int digit) => digit == -1 ? DigitalBox : FirstDigit + digit;
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => rules.ConfigureParameters(submitted);
 
@@ -37,15 +41,4 @@ public sealed class GuessNumberEvent(GuessNumberRuleService rules)
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(configuration, ct);
-}
-
-internal static class GuessNumberRegistration
-{
-    internal static void AddGuessNumber(this IServiceCollection services)
-    {
-        services.AddSingleton<GuessNumberRuleService>();
-        services.AddManagedEvent<GuessNumberEvent>();
-        services.AddSingleton<IGuessNumberDomainService, GuessNumberDomainService>();
-        services.AddSingleton<IWorldDropContribution, GuessNumberWorldDrop>();
-    }
 }

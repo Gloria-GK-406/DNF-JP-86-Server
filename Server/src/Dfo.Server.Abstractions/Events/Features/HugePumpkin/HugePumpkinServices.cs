@@ -5,9 +5,9 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Events;
 
-public enum HugePumpkinAction { Status, Hit, Trade }
+public enum HugePumpkinAction { Status, Hit }
 
-public enum HugePumpkinOutcome { Closed, TownOnly, LevelTooLow, Ready, Defeated, NoAxe, NoFragment, Hit, Traded }
+public enum HugePumpkinOutcome { Closed, TownOnly, LevelTooLow, Ready, Defeated, NoAxe, Hit }
 
 public sealed record HugePumpkinResult(HugePumpkinOutcome Outcome, int MaximumHp = 0, int RemainingHp = 0)
 {
@@ -20,7 +20,6 @@ public sealed record HugePumpkinResult(HugePumpkinOutcome Outcome, int MaximumHp
 public static class HugePumpkinDailyBuff
 {
     public const int EventId = 2289;
-    public const string ResetSignal = "day-reset";
 }
 
 public sealed record HugePumpkinBuffState(int? ActiveId, IReadOnlyList<int> TierIds);

@@ -11,7 +11,6 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
@@ -26,7 +25,7 @@ internal sealed class BossTowerDomainService(
     IBossTowerRuleService rules, ISelectedSessionDomainService sessions,
     ICharacterDomainService characters, ICharacterBusinessInventoryDomainService inventory,
     IMaterialConsumptionRuleService materialRules,
-    IDungeonAdmissionDomainService admission, IEventManagementDomainService activities,
+    IDungeonAdmissionDomainService admission, IContentGate gate,
     IMonsterDropDomainService monsterDrops, IDropDrawMultiplierDomainService drawMultipliers, IItemDeliveryDomainService delivery, IQuestProgressDomainService quests,
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IBossTowerRewardDomainService rewards,
@@ -101,7 +100,7 @@ internal sealed class BossTowerDomainService(
             || members.Select(x => x.Session.CharacterId).Distinct().Count() != members.Count
             || members.Select(x => x.Session.WireUserId).Distinct().Count() != members.Count || members.Any(x => x.Slot > 3)
             || members.Select(x => x.Slot).Distinct().Count() != members.Count) return Refuse("InvalidParty");
-        if (!await activities.IsOpenAsync<BossTowerEntranceEvent>(clock.GetUtcNow(), token).ConfigureAwait(false)) return Refuse("ActivityClosed", failure: DungeonEntryFailure.OutsideOpeningHours);
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(BossTowerRuleService.DungeonId), clock.GetUtcNow(), token).ConfigureAwait(false)) return Refuse("ActivityClosed", failure: DungeonEntryFailure.OutsideOpeningHours);
         var definition = await rules.DefinitionAsync(token).ConfigureAwait(false);
         foreach (var candidate in members)
         {
@@ -316,7 +315,7 @@ internal sealed class BossTowerDomainService(
         GameplayWriteAssertion.Writing(nameof(BossTowerDomainService) + "." + nameof(CanRetryAsync));
         var run = Match(context);
         if (run?.Completion is not { Settled: true } || !run.Members.Any(x => x.Session == context.Session && x.IsLeader)) return false;
-        if (!await activities.IsOpenAsync<BossTowerEntranceEvent>(clock.GetUtcNow(), token).ConfigureAwait(false)) return false;
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(BossTowerRuleService.DungeonId), clock.GetUtcNow(), token).ConfigureAwait(false)) return false;
         var definition = await rules.DefinitionAsync(token).ConfigureAwait(false);
         foreach (var member in run.Members)
         {

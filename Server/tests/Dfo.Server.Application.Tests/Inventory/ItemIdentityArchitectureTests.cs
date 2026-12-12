@@ -105,7 +105,8 @@ public sealed class ItemIdentityArchitectureTests
                 && member.Owner != typeof(Dfo.Server.Abstractions.Effects.EquipmentEffectTarget)
                 && member.Owner != typeof(Dfo.Server.Abstractions.Rental.EquipmentRentalItem)
                 && member.Owner != typeof(Dfo.Server.Abstractions.Rental.EquipmentRentalLink)
-                && member.Owner != typeof(Dfo.Server.Abstractions.Events.PhoenixWeaponProgress))
+                && member.Owner != typeof(Dfo.Server.Abstractions.Events.PhoenixWeaponProgress)
+                && member.Owner != typeof(Dfo.Server.Abstractions.Inventory.EquipmentReinforced))
             .Select(member => $"{member.Owner.FullName}.{member.Name}")
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();

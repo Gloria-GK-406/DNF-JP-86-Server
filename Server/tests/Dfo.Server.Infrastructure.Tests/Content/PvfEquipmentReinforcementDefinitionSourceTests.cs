@@ -12,7 +12,7 @@ public sealed class PvfEquipmentReinforcementDefinitionSourceTests
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         using var provider = ContentArchive.CreateProvider();
-        var source = new PvfEquipmentReinforcementDefinitionSource(provider);
+        var source = new PvfEquipmentReinforcementDefinitionSource(provider, [new PvfPhoenixWeaponUpgradeTicketReader()]);
 
         var ticket = await source.GetTicketAsync(10005169, default);
         Assert.NotNull(ticket);

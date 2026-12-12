@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -14,7 +13,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRuleService rules,
-    IEventManagementDomainService events, IDailyResetRuleService daily, TimeProvider clock,
+    IContentGate gate, IDailyResetRuleService daily, TimeProvider clock,
     ISelectedSessionDomainService sessions, IDungeonEntryIntentDomainService intents,
     IOnlineCharacterRuntimeDomainService onlineCharacters, ICharacterDomainService characters,
     IGuildMembershipQueryDomainService guilds, IUsageQuotaDomainService quotas, IEventService eventBus,
@@ -37,7 +36,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
 
         var now = clock.GetUtcNow();
-        if (!await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(now, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         var day = daily.PeriodDay(now);
@@ -86,7 +85,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
         if (!rules.IsActivityShopNpc(npcId))
             return true;
         return onlineCharacters.StandingOf(session) is { Area: var area }
-            && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(at, ct).ConfigureAwait(false)
+            && await gate.IsAvailableAsync(ThreeKingdomsDungeonRuleService.Activity, at, ct).ConfigureAwait(false)
             && await rules.ShopMatchesAreaAsync(npcId, area, ct).ConfigureAwait(false);
     }
 
@@ -116,7 +115,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
     public async ValueTask<IReadOnlyList<ThreeKingdomsRemainingEntries>> ReadRemainingAsync(
         CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(at, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(ThreeKingdomsDungeonRuleService.Activity, at, ct).ConfigureAwait(false))
             return [];
 
         var day = daily.PeriodDay(at);
@@ -131,7 +130,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
 
     public async ValueTask<ThreeKingdomsProgress?> ReadProgressAsync(CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(at, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(ThreeKingdomsDungeonRuleService.Activity, at, ct).ConfigureAwait(false))
             return null;
 
         var day = daily.PeriodDay(at);

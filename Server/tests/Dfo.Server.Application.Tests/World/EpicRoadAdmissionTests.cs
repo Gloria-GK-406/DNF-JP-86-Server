@@ -123,7 +123,7 @@ public sealed class EpicRoadAdmissionTests
                     new(InventoryContainerType.Main, 0), services.GetRequiredService<IItemDomainStore>(), fixture.Scope,
                     services.GetRequiredService<IItemPlacementRuleService>(), services.GetRequiredService<IItemSlotRuleService>()));
             Assert.Equal(TownCrossingRefusal.EpicRoadEntry,
-                await transit.RefuseCrossingAsync(session, seria, 28, 0, default));
+                (await transit.RefuseCrossingAsync(session, seria, 28, 0, default))?.Reason);
             await InTransaction(() => management.ChangeAsync(Configure(clock.Now), "test", clock.Now, default));
             await InTransaction(async () => await management.ChangeAsync(new EventChange(286, 1, "enable"), "test", clock.Now, default));
             var nativeEvent = Assert.Single(await management.GetEventInfoListAsync(session.AccountId, clock.Now, default),

@@ -28,7 +28,6 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
-using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
@@ -73,7 +72,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
     private readonly IDungeonVisitDomainService visits;
     private readonly DungeonRunDeliveryRegistry registry;
     private readonly ICharacterFatigueDomainService fatigue;
-    private readonly IHotTimePlayerDomainService hotTime;
+    private readonly ManagedEvents.ManagedEventClientProjection events;
     private readonly IWeaknessDomainService weaknessState;
     private readonly ICommandConnectionClosures closures;
     private readonly IGameCommandOutbox mapOutbox;
@@ -89,7 +88,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         ICommandConnectionClosures closures, IOnlineUserQueryDomainService onlineUsers,
         ILogger<GameMapLoadingCommandHandler> logger, IGuardianAltarDomainService guardian,
         Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
-        IGuildVolunteerDomainService volunteers, TimeProvider clock, IHotTimePlayerDomainService hotTime)
+        IGuildVolunteerDomainService volunteers, TimeProvider clock, ManagedEvents.ManagedEventClientProjection events)
 
     {
         this.sessions = sessions; this.projections = projections; this.logger = logger; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.outbox = outbox; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -99,7 +98,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         this.antonRaid = antonRaid;
         this.volunteers = volunteers;
         this.clock = clock;
-        this.hotTime = hotTime;
+        this.events = events;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameFinishLoadingCommand command, CancellationToken token)
     {
@@ -236,7 +235,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
     {
         var at = clock.GetUtcNow();
         var balance = await fatigue.BalanceOfAsync(session.CharacterId, token).ConfigureAwait(false);
-        var buffs = HotTime.HotTimeClientProjection.Frames(await hotTime.ReadBuffAsync(session, at, token).ConfigureAwait(false));
+        var buffs = await events.AfterFatigueAsync(session, at, token).ConfigureAwait(false);
         if (sessions.IsInWorld(session))
         {
             await RegisterNotiAsync(session.ConnectionId, new Fatigue.FatigueNotification(balance), token).ConfigureAwait(false);

@@ -3,6 +3,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -21,7 +22,8 @@ namespace Dfo.Server.Application.World;
 internal sealed class EntryPlacementRuleService(
     ITownDefinitionSource towns,
     ChannelEntryOptions options,
-    ILogger<EntryPlacementRuleService> logger) : IEntryPlacementRuleService
+    ILogger<EntryPlacementRuleService> logger,
+    TownAccessRuleTable townRules) : IEntryPlacementRuleService
 {
     /// <summary>The facing and area state the legacy server assigns to every arrival.</summary>
     private const byte ArrivalDirection = 5;
@@ -86,7 +88,7 @@ internal sealed class EntryPlacementRuleService(
         int areaId,
         CancellationToken cancellationToken)
     {
-        if (townId == FarmEvent.TownId) return false;
+        if (townRules.Find(townId) is { SharesTownPresence: false }) return false;
         if (CoupleRoomTown.Is(townId))
             return true;
         if (townId <= 0 || areaId < 0)
@@ -98,15 +100,24 @@ internal sealed class EntryPlacementRuleService(
 
     public bool IsHouseholdTown(int townId) => CoupleRoomRules.IsHouseholdTown(townId);
 
-    public int? AreaInstance(int townId, int? householdInstance) =>
-        CoupleRoomRules.AreaInstance(townId, householdInstance);
+    public int? AreaInstance(int townId, AccountId account, int? householdInstance) =>
+        townRules.Find(townId) is { InstancedPerAccount: true }
+            ? account.Value
+            : CoupleRoomRules.AreaInstance(townId, householdInstance);
 
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) => CoupleRoomRules.RefuseCrossing(facts);
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        // Event towns retain the original return point, including on disconnect or movement inside.
-        destination.TownId is IAdventurerTrainingDomainService.ActivityTown or IEpicRoadDomainService.TownId
+        // These towns retain the original return point, including on disconnect or movement inside.
+        destination.TownId == IEpicRoadDomainService.TownId
+        || townRules.Find(destination.TownId) is { ReturnPoint: TownReturnPoint.Kept }
             ? null : CoupleRoomRules.StoredPositionAfter(standing, destination);
+
+    public CharacterPositionState? StoredPositionAfterCrossing(CharacterPositionState standing, CharacterPositionState destination) =>
+        destination.TownId == IEpicRoadDomainService.TownId
+        || townRules.Find(destination.TownId) is { ReturnPoint: TownReturnPoint.EnteredFrom }
+            ? (standing.TownId == destination.TownId ? null : standing)
+            : StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
         CoupleRoomRules.HousingChangeOf(fromTownId, toTownId);

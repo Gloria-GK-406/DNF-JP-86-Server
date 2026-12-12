@@ -851,7 +851,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         var ruleService = new ItemUseEffectRuleService(judgement, Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Content.IStackableActionDefinitionSource>());
         var useEffects = new ItemUseEffectDomainService(characters, ruleService, apply, null!, clock, events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), experienceItems: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IExperienceItemDomainService>(), entryItems: TestRequired.Absent<Dfo.Server.Abstractions.World.IEntryAllowanceItemDomainService>(), activityAdmission: TestRequired.Absent<Dfo.Server.Abstractions.Activities.ICharacterActivityAdmission>(), reviveCoins: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IReviveCoinDomainService>(), luckyStars: TestRequired.Absent<Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService>(), openingInventory: TestRequired.Absent<IOpeningInventoryDomainService>(),
             guildDungeons: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>(),
-            itemEffects: TestRequired.Absent<Dfo.Server.Abstractions.Persistence.ITimedItemEffectTable>(), disguises: potion, luckyBalloon: TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>(), bingo: TestRequired.Absent<Dfo.Server.Abstractions.Events.IBingoNativeDomainService>());
+            itemEffects: TestRequired.Absent<Dfo.Server.Abstractions.Persistence.ITimedItemEffectTable>(), disguises: potion, participants: new StackableUseParticipants([]));
 
         var areas = new Dfo.Server.Application.World.OnlineCharacterLocationDomainService();
         TestGameplay.Run(() => areas.Enter(new(OneSession.Session, new(1, 1, 1), new(1, 1, 0, 0, 0), true)));
@@ -866,6 +866,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IBusinessInventorySlotDomainService>(slots);
         services.AddSingleton<IItemUseEffectDomainService>(useEffects);
+        services.AddSingleton(new Dfo.Server.Protocol.Game.UseStackable.StackableUseOutcomes([]));
         services.AddSingleton<ITownDisguiseDomainService>(potion);
         var appearance = new RecordingAppearanceProjections(potion, clock);
         services.AddSingleton<ICommandProjections>(appearance);

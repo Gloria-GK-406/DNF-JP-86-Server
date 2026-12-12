@@ -11,7 +11,7 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
     IDungeonStructureRuleService structures, IDungeonVisitDomainService visits,
     IDungeonAdmissionDomainService admission, IDimensionDungeonDomainService ordinaryEntry,
     IPartyService parties, IPartyHellInterestDomainService interest, IDomainTransactionAccessor transactions,
-    IEventManagementDomainService events, TimeProvider clock) : IHellDungeonEntryDomainService
+    IEnumerable<IHellEntryOfferSource> offers, TimeProvider clock) : IHellDungeonEntryDomainService
 {
     public async ValueTask<DungeonEntryAttempt> EnterRandomAsync(DungeonEntryContext context, CancellationToken ct)
     {
@@ -79,19 +79,21 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             if (definition is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
         }
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
-        var friendship = await events.IsOpenAsync<FriendshipHellEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false);
-        var hasMultipleAccounts = context.Participants.Select(member => member.AccountId).Distinct().Take(2).Count() == 2;
+        HellEntryOffer? offer = null;
+        foreach (var source in offers)
+            if ((offer = await source.OfferAsync(context.Participants, clock.GetUtcNow(), ct).ConfigureAwait(false)) is not null)
+                break;
         var result = await admission.ExecuteAsync(context, new()
         {
             RequiredQuestIds = rules.RequiredQuestIds,
-            HellTickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel, friendship, hasMultipleAccounts),
+            HellTickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel, offer),
             RequireMinimumLevel = true,
         }, async (receipt, token) =>
         {
             DungeonLayout? layout;
             try
             {
-                layout = await PrepareHellLayoutAsync(context, rules, token, friendship && hasMultipleAccounts).ConfigureAwait(false);
+                layout = await PrepareHellLayoutAsync(context, rules, token, offer).ConfigureAwait(false);
             }
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
             if (layout is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);
@@ -101,7 +103,7 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
     }
 
     private async ValueTask<DungeonLayout?> PrepareHellLayoutAsync(DungeonEntryContext context, HellDungeonDefinition rules,
-        CancellationToken ct, bool friendshipParty = false)
+        CancellationToken ct, HellEntryOffer? offer = null)
     {
         var seed = Random.Shared.Next();
         var layout = await structures.ResolveTopologyAsync(context.DungeonId, context.Facts, seed, ct).ConfigureAwait(false);
@@ -109,7 +111,7 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             return null;
         return await structures.PrepareLayoutAsync(layout with
         {
-            Mode = new DungeonRunMode.Hell(plan with { FriendshipParty = friendshipParty }),
+            Mode = new DungeonRunMode.Hell(plan with { Offer = offer }),
             StartRoomMapId = layout.StartCell == plan.Cell ? plan.MapId : layout.StartRoomMapId,
         }, ct).ConfigureAwait(false);
     }

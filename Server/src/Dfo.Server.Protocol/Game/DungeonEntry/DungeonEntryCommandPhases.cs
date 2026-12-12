@@ -34,18 +34,11 @@ internal sealed partial class DungeonEntryCoordinator
         SelectDungeonRequest message,
         DungeonEntryFacts facts,
         bool raidChannel,
-        CancellationToken cancellationToken,
-        bool directFromTown = false)
+        CancellationToken cancellationToken)
     {
         var mirror = message.MirrorQuestId is not null;
         ValueTask RefuseAsync(NetworkConnectionId connection, byte code, byte slot, CancellationToken ct) =>
-            directFromTown ? YundyRunEntryNoticeAsync(connection, code switch
-            {
-                0xF5 => "活动未开放。",
-                SelectDungeonRefusal.LevelTooLow => "需要达到 17 级。",
-                SelectDungeonRefusal.DailyEntryLimitReached => "本账号今日入场次数已用完。",
-                _ => "当前无法进入，请检查角色状态和活动地图配置。",
-            }, ct) : this.RefuseAsync(connection, code, slot, ct, mirror);
+            this.RefuseAsync(connection, code, slot, ct, mirror);
         ValueTask RefuseCurrentRequesterAsync(NetworkConnectionId connection, SelectedSessionIdentity owner, CancellationToken ct) =>
             sessions.IsInWorld(owner)
                 ? RefuseAsync(connection, SelectDungeonRefusal.SelectionCohortUnavailable, 0, ct) : ValueTask.CompletedTask;
@@ -257,7 +250,7 @@ internal sealed partial class DungeonEntryCoordinator
                     await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
                     return;
                 }
-                if (directFromTown || lackedSelectionPrelude || visits.DefersSelectionState(currentProgress.Level, refreshed[receiver.Session.CharacterId].Character.TutorialCompleted))
+                if (lackedSelectionPrelude || visits.DefersSelectionState(currentProgress.Level, refreshed[receiver.Session.CharacterId].Character.TutorialCompleted))
                 {
                     frames.Add(new EnterSelectDungeonNotification(allWireUserIds, HellInterest: selectionHellInterest,
                         AncientGateInterest: selectionAncientGateInterest));
@@ -321,8 +314,7 @@ internal sealed partial class DungeonEntryCoordinator
                 if (HellPartyProjection.For(visit.Run) is { } hellInfo) frames.Add(hellInfo);
                 var at = clock.GetUtcNow();
                 frames.Add(new Fatigue.FatigueNotification(await fatigue.BalanceOfAsync(receiver.Session.CharacterId, cancellationToken).ConfigureAwait(false)));
-                frames.AddRange(HotTime.HotTimeClientProjection.Frames(
-                    await hotTime.ReadBuffAsync(receiver.Session, at, cancellationToken).ConfigureAwait(false)));
+                frames.AddRange(await events.AfterFatigueAsync(receiver.Session, at, cancellationToken).ConfigureAwait(false));
                 deliveries.Add((receiver.Session, frames));
             }
 

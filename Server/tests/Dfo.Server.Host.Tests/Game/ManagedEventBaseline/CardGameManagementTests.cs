@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Execution;
@@ -47,6 +48,7 @@ public sealed class CardGameManagementTests
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
             services.AddSingleton<ICardGameDefinitionSource, CardContent>();
+            services.AddSingleton<ITownDefinitionSource, ManagedEventBaselineHost.DarkCitySeriaRoomTown>();
         });
         await host.SeedPlayerAsync();
         await host.SelectCharacterAsync();
@@ -102,6 +104,21 @@ public sealed class CardGameManagementTests
 
 internal sealed partial class ManagedEventBaselineHost
 {
+    /// <summary>Dark City with only Seria's room, whose map places no NPC, so event NPCs there are never content-placed.</summary>
+    internal sealed class DarkCitySeriaRoomTown : ITownDefinitionSource
+    {
+        private static readonly TownDefinition DarkCity = new(2, "Underfoot", [new(0, "Gate", TownAreaKind.Gate, 474, 234)]);
+
+        public ValueTask<IReadOnlyList<TownDefinition>> GetAllAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyList<TownDefinition>>([DarkCity]);
+
+        public ValueTask<TownDefinition?> GetAsync(int townId, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<TownDefinition?>(townId == DarkCity.TownId ? DarkCity : null);
+
+        public ValueTask<MapGeometry?> GetMapGeometryAsync(string mapPath, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<MapGeometry?>(null);
+    }
+
     internal void StandInDarkCitySeriaRoom() =>
         TestGameplay.Run(Services, () =>
         {

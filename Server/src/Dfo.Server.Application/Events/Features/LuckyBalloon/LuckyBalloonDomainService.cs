@@ -31,16 +31,6 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
             ? drop : null;
     }
 
-    public async ValueTask<ItemUseApplication?> OpenCarriedBoxAsync(SelectedSessionIdentity player,
-        IEffectFootprintRecorder footprint, CancellationToken ct)
-    {
-        var boxes = await inventory.FindCarriedItemsAsync(player.CharacterId, rules.BoxItemId, ct).ConfigureAwait(false);
-        var item = rules.SelectCarriedBox(boxes, clock.GetUtcNow());
-        return item?.BusinessSlot is { } slot
-            ? await TryOpenBoxAsync(player, slot, item, footprint, ct).ConfigureAwait(false)
-            : null;
-    }
-
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
@@ -69,7 +59,7 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         return new(ItemUsability.Allowed, item.ItemId, debit.RemainingCount, settled.Applied)
         {
             OpeningReceipt = settled.Inventory,
-            LuckyBalloon = new(rules.Snapshot(player.AccountId, active, current, rules.DartBalances(current, darts))),
+            Outcome = new LuckyBalloonBoxOpened(rules.Snapshot(player.AccountId, active, current, rules.DartBalances(current, darts))),
         };
     }
 
@@ -90,21 +80,22 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         return rules.Snapshot(player.AccountId, configuration, current, rules.DartBalances(current, darts));
     }
 
-    public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct)
+    public async ValueTask<bool> RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct)
     {
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (configuration is null || run == Guid.Empty
             || !await rules.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false))
-            return;
+            return false;
 
         var current = await ProgressAsync(account, configuration.SeasonId, at, ct).ConfigureAwait(false);
-        if (!rules.CanRecordClear(current, configuration)) return;
+        if (!rules.CanRecordClear(current, configuration)) return false;
         if (!await events.TryRecordConsumedRunAsync(LuckyBalloonEvent.Definition.EventId, configuration.SeasonId, account, run, ct)
-            .ConfigureAwait(false)) return;
+            .ConfigureAwait(false)) return false;
         await progress.SaveAsync(account, configuration.SeasonId, current with
         {
             WeeklyClears = current.WeeklyClears + 1,
         }, ct).ConfigureAwait(false);
+        return true;
     }
 
     public async ValueTask<LuckyBalloonResult> PlayAsync(SelectedSessionIdentity player, LuckyBalloonAction action,
@@ -122,7 +113,6 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         var balances = rules.DartBalances(current, carried);
         var board = new LuckyBalloonBoard(account, season, current.Week, current.Resets);
         var state = rules.Snapshot(account, configuration, current, balances, board);
-        if (action.Kind == LuckyBalloonActionKind.Status) return new(LuckyBalloonOutcome.Status, state);
         if (action.Kind == LuckyBalloonActionKind.Reset)
         {
             if (!rules.CanReset(current, state))

@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 
@@ -17,16 +18,18 @@ internal sealed class DailyChallengeProgressSubscriber(
     IQuestContentRuleService content, ICharacterDomainService characters,
     DailyChallengeRuleService rules, IDailyResetRuleService days, TimeProvider clock, IEventService events,
     DailyChallengeDomainService challenges, ICharacterTable owners)
-    : IDomainEventSubscriber<DailyChallengeDungeonSettled>, IDomainEventSubscriber<QuestCompleted>,
+    : IDomainEventSubscriber<DungeonClearSettled>, IDomainEventSubscriber<QuestCompleted>,
       IDomainEventSubscriber<MonsterDefeated>, IDomainEventSubscriber<EquipmentDisjointedAtMachine>,
       IDomainEventSubscriber<InventoryContentsChanged>, IDomainEventSubscriber<ColorlessSkillCostPaid>, IDomainEventSubscriber<FirstAwakeningUsed>
 {
-    public async ValueTask HandleAsync(DomainEventEnvelope<DailyChallengeDungeonSettled> message, CancellationToken ct)
+    public async ValueTask HandleAsync(DomainEventEnvelope<DungeonClearSettled> message, CancellationToken ct)
     {
+        // Any kind of run counts, paid or not, once its clear is open; the quest rules narrow it from there.
         var clear = message.Payload;
+        if (clear is not { ClearOpen: true, IsPractice: false, ClearedAt: { } clearedAt }) return;
         var progress = await characters.Get(clear.Character).ProgressAsync(ct).ConfigureAwait(false);
         if (progress is null) return;
-        await AdvanceAsync(clear.Character, clear.ClearedAt, clear.RunId, clear.RunId,
+        await AdvanceAsync(clear.Character, clearedAt, clear.RunId.Value, clear.RunId.Value,
             (quest, token) => rules.MatchesClearAsync(quest, clear, progress.Level, token), ct).ConfigureAwait(false);
     }
 

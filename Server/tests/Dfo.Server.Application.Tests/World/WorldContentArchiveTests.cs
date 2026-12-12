@@ -346,7 +346,7 @@ public sealed class WorldContentArchiveTests
         using var scope = ContentArchive.CreateContentProvider();
         var placement = new EntryPlacementRuleService(
             scope.GetRequiredService<ITownDefinitionSource>(),
-            ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance);
+            ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance, TownAccessRuleTable.None);
 
         var result = await placement.ResolveAsync(
             new ChannelEntryIdentity(100, 10161, ChannelEntryKind.SaintHorn),
@@ -369,7 +369,7 @@ public sealed class WorldContentArchiveTests
         using var scope = ContentArchive.CreateContentProvider();
         var placement = new EntryPlacementRuleService(
             scope.GetRequiredService<ITownDefinitionSource>(),
-            ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance);
+            ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance, TownAccessRuleTable.None);
 
         var result = await placement.ResolveAsync(
             new ChannelEntryIdentity(11, 10011, ChannelEntryKind.General),
@@ -392,7 +392,7 @@ public sealed class WorldContentArchiveTests
         var timeGate = await towns.GetAsync(12, CancellationToken.None);
         Assert.NotNull(timeGate);
         Assert.Null(timeGate.Gate);
-        var placement = new EntryPlacementRuleService(towns, ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance);
+        var placement = new EntryPlacementRuleService(towns, ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance, TownAccessRuleTable.None);
 
         var result = await placement.ResolveAsync(
             new ChannelEntryIdentity(11, 10011, ChannelEntryKind.General), 12, CancellationToken.None);
@@ -414,7 +414,7 @@ public sealed class WorldContentArchiveTests
                 provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()));
         return new(new WorldContentEntryRuleService(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
             provider.GetRequiredService<ICollectionBoxDefinitionSource>(), creatures),
-            WorldContentRuleTests.NewQuestOffers(availability), TestRequired.DisabledRoundTableQuests(), TestRequired.DisabledGrowthSupportRescue());
+            WorldContentRuleTests.NewQuestOffers(availability), TestRequired.DisabledRoundTableQuests(), TestRequired.DisabledQuestRules());
     }
 
     private static WorldContentSubject Subject(

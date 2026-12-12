@@ -6,7 +6,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Raids;
 
-internal sealed class AntonRaidEventInfoDomainService(IChannelContentRuleService channels) : IEventInfoEntryDomainService
+internal sealed class AntonRaidEventInfoDomainService(IChannelContentRuleService channels) : ITrunkEventInfoDomainService
 {
     public async ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {

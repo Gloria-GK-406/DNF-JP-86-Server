@@ -38,12 +38,12 @@ internal sealed record ClearExperienceAlgorithmInput(AccountId AccountId,Charact
      : ICommand<ClearExperienceResult>,IDomainFixtureParticipants
 {public IReadOnlyList<SelectedSessionIdentity> Participants=>Session is {} session?[session]:[];}
 internal class ClearExperienceAlgorithmDriver(ICharacterDomainService grant,ICharacterExperienceAwardDomainService award,TimeProvider clock,ICharacterDungeonDifficultyDomainService difficulties,
-    Dfo.Server.Abstractions.Events.IWeeklyAttendanceDomainService? attendance=null,IQuestProgressDomainService? quests=null,
+    IQuestProgressDomainService? quests=null,
     IDungeonRunDomainService? runs=null,IDespairTowerDomainService? despair=null,Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService? luckyStars=null)
     : ICommandHandler<ClearExperienceAlgorithmInput, ClearExperienceResult>
 {
     private readonly DungeonClearSettlementDomainService settlements = ProtocolAlgorithmFixture.Create<DungeonClearSettlementDomainService>(
-        grant, award, runs, difficulties, clock, attendance, quests, despair, luckyStars,
+        grant, award, runs, difficulties, clock, quests, despair, luckyStars,
         TestRequired.Absent<Dfo.Server.Abstractions.Events.IRecommendedClearDomainService>((_, _) => ValueTask.CompletedTask));
     public ValueTask<ClearExperienceResult> HandleAsync(CommandExecutionContext c,ClearExperienceAlgorithmInput q,CancellationToken ct)
     {

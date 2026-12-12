@@ -11,7 +11,7 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
 {
     public const int NormalDungeonId = 4112;
     public const int GuildDungeonId = 4113;
-    private const byte TownId = 108;
+    internal const byte TownId = 108;
     private const byte GateAreaId = 1;
     private const int WorldMapId = 113;
     private const byte MinimumLevel = 50;
@@ -53,14 +53,6 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
     public async ValueTask<bool> HasEntranceAsync(CancellationToken ct) =>
         (await towns.GetAsync(TownId, ct).ConfigureAwait(false))?.AreaAt(GateAreaId) is
             { Kind: TownAreaKind.DungeonGate, Operand1: WorldMapId };
-
-    public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
-    {
-        if (!await HasEntranceAsync(ct).ConfigureAwait(false)) return false;
-        var plaza = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
-        return plaza is not null && !(await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false))
-            .Contains(EntranceNpc.Position.NpcId);
-    }
 
     public ItemDeliveryGrant Reward(int dungeonId) => dungeonId == GuildDungeonId ? guild : normal;
 

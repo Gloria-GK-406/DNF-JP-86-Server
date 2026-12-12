@@ -16,6 +16,9 @@ public interface INpcShopDomainService
 
     ValueTask<NpcShopPurchaseCountsResult> PurchaseCountsAsync(
         SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Whether this NPC's shop refuses a purchase the transport saw out of sequence.</summary>
+    bool RefusesStaleRequests(int npcId);
 }
 
 /// <summary>A refusal after a guarded write must leave the command through rollback.</summary>

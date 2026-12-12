@@ -54,13 +54,13 @@ public sealed class HotTimeActivityTests
         Assert.Contains("本期测试说明", description);
 
         await server.EnterFatigueRewardDungeonAsync(consumes: true);
-        Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
         await server.SpendForHotTimeAsync(5);
         Assert.Equal(5, (await server.ReadHotTimeAsync()).Stage);
-        Assert.Equal((ushort)6, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)6, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
         await server.SpendForHotTimeAsync(2);
         Assert.Equal(0, (await server.ReadHotTimeAsync()).Stage);
-        Assert.Equal((ushort)7, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)7, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
 
         await Change(new(Id, 3, "disable"));
         AssertNative(false, 0);
@@ -100,7 +100,7 @@ public sealed class HotTimeActivityTests
             services.RemoveAll<IGameplayBenefitSource<DungeonExperienceBenefitContext>>();
             services.AddSingleton<IExperienceCalculationDomainService, ExperienceCalculationDomainService>();
             services.AddSingleton<IExperienceValuationDomainService, FixedExperience>();
-            services.AddSingleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, HotTimeExperienceBenefits>();
+            services.AddSingleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, Dfo.Server.Application.Events.Features.HotTime.HotTimeExperienceBenefits>();
             services.AddSingleton(TestRequired.Absent<IGuildMonthlyContributionDomainService>((method, _) =>
                 method.Name == nameof(IGuildMonthlyContributionDomainService.RecordClearAsync) ? ValueTask.CompletedTask : null));
         });
@@ -257,7 +257,7 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task<bool> SpendForHotTimeAsync(ushort points, bool rollBack = false) => WriteAsync(async () =>
     {
         await Get<ICharacterFatigueDomainService>().SpendBatchAsync(
-            [new CharacterFatigueCharge(Session.CharacterId, points) { CountsForHotTime = true }], default);
+            [new CharacterFatigueCharge(Session.CharacterId, points) { InOrdinaryDungeon = true }], default);
         if (rollBack) throw new InvalidOperationException("Rollback the activity and debit together.");
         return true;
     });

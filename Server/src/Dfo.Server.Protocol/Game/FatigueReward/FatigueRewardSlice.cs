@@ -41,7 +41,7 @@ internal sealed record FatigueRewardProgressMessage(FatigueRewardState State) : 
     internal override byte[] EncodeBody()
     {
         var body = new byte[5];
-        if (State.NativeWindow)
+        if (State.Active)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(body, checked((uint)State.Progress.Points));
             // At the threshold, zero selects the client's already-participated branch.
@@ -65,10 +65,25 @@ internal sealed class ClaimFatigueRewardCommandHandler(ISelectedSessionDomainSer
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, ClaimFatigueRewardCommand command, CancellationToken ct)
     {
         var connection = command.Dispatch.Connection;
-        if (!sessions.TryGetInWorld(connection.ConnectionId, out var session)) return false;
-        return await FatigueRewardPlayerAction.ClaimAsync(execution, new(session, connection, command.Input.Metadata), native: true,
-            rewards, units, outbox, ct)
+        var metadata = command.Input.Metadata;
+        if (GameRequestFreshness.IsStale(metadata) || !sessions.TryGetInWorld(connection.ConnectionId, out var session))
+            return false;
+        var result = await units.WriteAsync(execution, new("fatigue-reward-claim", [new(session, connection, metadata)]),
+            (_, token) => rewards.ClaimAsync(session, token), ct).ConfigureAwait(false);
+        // The A21 success handler redraws from the latest notification state.
+        await outbox.RegisterSessionNotiAsync(session, new FatigueRewardProgressMessage(result.State), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, new ClaimFatigueRewardResponse(result.Status), ct).ConfigureAwait(false);
+        var notice = result.Status switch
+        {
+            FatigueRewardClaimStatus.Claimed => "疲劳奖励已寄到当前角色的邮箱。",
+            FatigueRewardClaimStatus.OutsideTown => "请回城后领取疲劳奖励。",
+            FatigueRewardClaimStatus.InsufficientFatigue => $"疲劳奖励 {result.State.Progress.Points}/{result.State.Required}，尚未达标。",
+            FatigueRewardClaimStatus.AlreadyClaimed => "此账号今日已领取疲劳奖励。",
+            _ => "疲劳奖励活动当前未开放。",
+        };
+        await outbox.RegisterSessionNotiAsync(session, new GameServerNoticeMessage(notice, GameServerNoticeModes.ChatLine), ct)
             .ConfigureAwait(false);
+        return result.Status == FatigueRewardClaimStatus.Claimed;
     }
 }
 
@@ -87,23 +102,16 @@ internal sealed class FatigueRewardClientParticipant(IFatigueRewardDomainService
         var state = await rewards.ReadAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         var changed = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged change }
             && change.EventId == FatigueRewardEvent.Definition.EventId;
-        if (!state.NativeWindow && !changed) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
+        if (!state.Active && !changed) return [];
         var progress = new FatigueRewardProgressMessage(state);
-        if (anchor == ManagedEventClientAnchor.AfterTownReturn && state.Active
+        if (context.Moment == ManagedEventClientMoment.TownReturn && state.Active
             && !state.Progress.Claimed && state.Progress.Points >= state.Required)
         {
-            return [new(anchor, [progress, new GameServerNoticeMessage(
+            return [new([progress, new GameServerNoticeMessage(
                 "疲劳奖励已达标。点击底部疲劳活动图标领取，也可从活动日历打开领奖窗口。",
                 GameServerNoticeModes.ChatLine)])];
         }
-        return [new(anchor, [progress])];
+        return [new([progress])];
     }
 }
 

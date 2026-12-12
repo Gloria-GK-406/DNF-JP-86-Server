@@ -257,7 +257,8 @@ public sealed class QuestProgressDomainServiceTests
         new(new FixedDefinitions(), logs, clientReports, seeking ?? new NoSeekingProgress(),
             mirror: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IMirrorAradQuestDomainService>(),
             raidLedger: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidRewardLedger>(),
-            daily: TestRequired.Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>());
+            daily: TestRequired.Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>(),
+            questRules: TestRequired.DisabledQuestRules());
 
     private sealed class FixedDefinitions : IQuestDefinitionDomainService
     {

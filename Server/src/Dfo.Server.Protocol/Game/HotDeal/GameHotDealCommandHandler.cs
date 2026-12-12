@@ -26,7 +26,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         {
             frames.Add(new HotDealAck(HotDealPanelState.NoUpdate));
         }
-        else if (!hotDeals.CanUseNativePanel(session))
+        else if (!hotDeals.CanShop(session))
         {
             hotDeals.SetNativeQuote(session, null);
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
@@ -57,7 +57,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         else
         {
             var result = await HotDealPurchaseExecution.ExecuteAsync(units, execution, recipient, logger,
-                token => hotDeals.PurchaseAsync(session, displayed.Code, false, at, token, slot), ct).ConfigureAwait(false);
+                token => hotDeals.PurchaseAsync(session, displayed.Code, slot, at, token), ct).ConfigureAwait(false);
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
             if (result.Status is HotDealStatus.Closed or HotDealStatus.QuoteChanged) hotDeals.SetNativeQuote(session, quote);
             frames.Add(result.Status switch

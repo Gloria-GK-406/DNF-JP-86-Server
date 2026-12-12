@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEventInfoContribution,
+public sealed class GrowthEquipmentEvent : IManagedEventDeclaration,
     IManagedEventActivationCheck, IManagedEventConfigurationConstraint, IManagedEventParameters
 {
     public const string ScoreRefreshKind = "score";
@@ -30,9 +30,10 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
         new(0, "initial", false, "灵跃武器活动", "灵跃武器",
             "每个账号每期可通过邮件领取一次灵跃武器自选礼盒。积攒灵跃点数后，可兑换通过邮件发放的强化券和时限变更券。",
             "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GrowthEquipmentParameters()) },
-        SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+        SupportsNewSeason: true)
+    {
+        Calendar = [new()],
+    };
 
     public JsonElement ConfigureParameters(JsonElement? submitted)
     {
@@ -68,20 +69,6 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
         if ((current.StartsAt != startsAt || current.EndsAt != endsAt)
             && await progress.HasProgressAsync(current.SeasonId, ct).ConfigureAwait(false))
             throw new ArgumentException("已有装备采用本期截止时间，改期请新建期次。");
-    }
-
-    internal static IServiceCollection Register(IServiceCollection services)
-    {
-        services.TryAddSingleton<GrowthEquipmentRuleService>();
-        services.AddManagedEvent<GrowthEquipmentEvent>();
-        services.TryAddSingleton<IGrowthEquipmentDomainService, GrowthEquipmentDomainService>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageOpeningParticipant, GrowthEquipmentOpeningParticipant>());
-        services.AddDomainSubscriber<CharacterLevelChanged, GrowthEquipmentLevelSubscriber>(
-            "growth-equipment.level", DomainEventDeliveryPolicy.Reliable);
-        services.AddDomainEvent<GrowthEquipmentScoreChanged>("growth-equipment.score-changed", 1);
-        services.AddDomainSubscriber<GrowthEquipmentScoreChanged, GrowthEquipmentScoreNotificationSubscriber>(
-            "growth-equipment.score-notification", DomainEventDeliveryPolicy.LiveOnly);
-        return services;
     }
 }
 

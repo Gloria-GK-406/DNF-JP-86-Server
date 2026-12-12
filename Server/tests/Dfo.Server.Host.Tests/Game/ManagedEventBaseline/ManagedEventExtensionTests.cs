@@ -198,7 +198,7 @@ public sealed class ManagedEventExtensionTests
         Assert.Single(frames, frame => frame[0] == 0 && frame[1] == 0xEB && frame[2] == 0x01
             && frame.AsSpan()[^3..].SequenceEqual([(byte)(Marker & 0xFF), (byte)(Marker >> 8), state]));
 
-    private sealed class SampleEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution
+    private sealed class SampleEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventDynamicSurface
     {
         public static ManagedEventDefinition Definition { get; } = new(29000, "sample-event",
             new(0, "initial", false, "Sample event", "Sample", "", "", "", null, null)
@@ -206,7 +206,9 @@ public sealed class ManagedEventExtensionTests
                 Parameters = JsonSerializer.SerializeToElement(1),
             }, SupportsNewSeason: false)
         {
-            ScheduledTargets = new() { Dungeons = new(90, [DungeonId]) },
+            ControlledContent = new() { Dungeons = [DungeonId] },
+            ScheduledTargets = new() { DungeonOrder = 90 },
+            Calendar = [new()],
         };
 
         public JsonElement ConfigureParameters(JsonElement? submitted) =>
@@ -215,8 +217,8 @@ public sealed class ManagedEventExtensionTests
 
         public JsonElement? DescribeParameters(EventConfiguration configuration) => configuration.Parameters;
 
-        public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-            [Definition.DetailedInfo(configuration, "") with { Title = $"Sample {configuration.Parameters!.Value.GetInt32()}" }];
+        public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+            [declared[0] with { Title = $"Sample {configuration.Parameters!.Value.GetInt32()}" }];
     }
 
     private sealed class SampleParticipant(IEventManagementDomainService events, ConcurrentQueue<ManagedEventClientContext> trace)

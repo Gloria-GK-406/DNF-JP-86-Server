@@ -47,7 +47,20 @@ public sealed record HellEntryActor(ushort Order, int GroupIndex, DungeonRoomAct
 /// <summary>Chosen once at entry and retained by the shared run through its layout.</summary>
 public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IReadOnlyList<HellEntryActor> Actors)
 {
-    public bool FriendshipParty { get; init; }
+    /// <summary>The offer the party entered under, kept so its source can recognise the run at settlement.</summary>
+    public HellEntryOffer? Offer { get; init; }
+}
+
+/// <summary>
+/// A manual hell entry offer: one more ticket the party may pay with, listed after the free passes, and whether the
+/// party pays half the invitations (rounded up).
+/// </summary>
+public sealed record HellEntryOffer(HellTicketAlternative Alternative, bool HalvesInvitations);
+
+/// <summary>Offers terms on a manual hell entry; the first source that answers sets them.</summary>
+public interface IHellEntryOfferSource
+{
+    ValueTask<HellEntryOffer?> OfferAsync(IReadOnlyList<DungeonRunParticipant> party, DateTimeOffset at, CancellationToken ct);
 }
 
 public interface IHellDungeonEntryRuleService
@@ -60,9 +73,7 @@ public interface IHellDungeonEntryRuleService
     ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,
         int seed, CancellationToken cancellationToken);
     IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel,
-        bool friendshipOpen, bool hasMultipleAccounts);
-    ValueTask<bool> HasUsableFriendshipCoinAsync(CancellationToken cancellationToken);
-    ItemDeliveryGrant? FriendshipClearReward(DungeonRunState run, AccountId account, CharacterId character);
+        HellEntryOffer? offer);
 }
 
 public interface IHellDungeonEntryDomainService

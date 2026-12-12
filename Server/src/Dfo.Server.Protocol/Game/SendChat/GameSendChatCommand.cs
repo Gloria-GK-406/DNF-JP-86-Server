@@ -20,9 +20,6 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildAttendance;
-using Dfo.Server.Protocol.Game.HugePumpkin;
-using Dfo.Server.Protocol.Game.DungeonEntry;
-using Dfo.Server.Protocol.Game.FatigueReward;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
@@ -64,47 +61,15 @@ internal sealed partial class GameSendChatCommandHandler(
     ICommandWorkUnits units,
     ICommandProjections projections,
     IGameCommandOutbox outbox,
-    IFatigueRewardDomainService fatigueReward,
     IGuildContributionDomainService contributions,
-    ILuckyBalloonDomainService balloons,
-    IHugePumpkinDomainService pumpkin,
-    IHotDealDomainService hotDeals,
-    ISeriaDecorationDomainService decoration,
-    DungeonEntryCoordinator dungeonEntry,
-    IYundyRunDomainService yundyRun,
-    IPhantomAnvilDomainService anvil,
-    ISlotMachineDomainService slotMachine,
-    IFishingDomainService fishing,
-    IFarmDomainService farm,
-    IBingoDomainService bingo,
-    IBingoNativeDomainService nativeBingo,
-    IDiceBoardDomainService diceBoard,
     TimeProvider clock,
-    IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
 {
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
-    private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
-    private readonly PhantomAnvilChat phantomAnvil = new(anvil, units, outbox, clock);
-    private readonly SlotMachineChat slotChat = new(slotMachine, units, outbox);
-    private readonly FarmChat farmChat = new(farm, units, outbox, clock);
-    private readonly BingoChat bingoChat = new(bingo, nativeBingo, units, outbox, clock);
-    private readonly DiceBoardChat diceBoardChat = new(diceBoard, units, outbox);
 
-    public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
-    {
-        if (ChatWireModes.Route(command.Input.Mode)?.Kind == ChatKind.Area)
-        {
-            var text = command.Input.Text.AsSpan();
-            if (text.SequenceEqual("!yundyrun"u8))
-                return dungeonEntry.EnterYundyRunFromTownAsync(execution, command.Dispatch, command.Input.Metadata, ct);
-            var prefix = "!yundyrun exchange "u8;
-            if (text.Length == prefix.Length + 1 && text.StartsWith(prefix) && text[^1] is >= (byte)'1' and <= (byte)'5')
-                return ExchangeYundyRunRewardAsync(execution, command, text[^1] - '0', ct);
-        }
-        return PostAsync(execution, command.Dispatch, command.Input, null, ct);
-    }
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
+        => await PostAsync(execution, command.Dispatch, command.Input, null, ct).ConfigureAwait(false);
 
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameItemLinkChatCommand command, CancellationToken ct)
     {
@@ -131,9 +96,6 @@ internal sealed partial class GameSendChatCommandHandler(
             return await DeclineAsync(speaker, route, request, isItemLink, "TextLength", ct).ConfigureAwait(false);
         if (!ChatPreSendChecks.Passes(speaker))
             return await DeclineAsync(speaker, route, request, isItemLink, "PreSendCheck", ct).ConfigureAwait(false);
-        if (!isItemLink && route.Kind == ChatKind.Area && HugePumpkinCommandFlow.ChatAction(request.Text) is { } pumpkinAction)
-            return await HugePumpkinCommandFlow.RunAsync(execution, new(speaker, connection, request.Metadata), pumpkinAction,
-                native: false, pumpkin, units, outbox, clock.GetUtcNow(), ct);
         ChatConversationId? conversation = null;
         if (route.Kind == ChatKind.Conversation)
         {
@@ -143,28 +105,6 @@ internal sealed partial class GameSendChatCommandHandler(
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
-        if (!isItemLink && route.Kind == ChatKind.Area && FishingChat.TryParse(request.Text) is { } fishingInput)
-        {
-            if (GameRequestFreshness.IsStale(request.Metadata)) return false;
-            var result = await units.WriteAsync(execution, new("Fishing", [recipient]), async (unit, token) =>
-            {
-                try
-                {
-                    return await fishing.PlayAsync(speaker, fishingInput.Action, fishingInput.Tier, clock.GetUtcNow(), token)
-                        .ConfigureAwait(false);
-                }
-                catch (ContainerAdditionException ex) when (ex.Reason == ContainerAdditionFailure.NoRoom)
-                {
-                    unit.RequireRollback();
-                    return new FishingResult("背包空间不足，未扣除鱼饵或鱼获。");
-                }
-            }, ct).ConfigureAwait(false);
-            if (sessions.IsInWorld(speaker))
-                await outbox.RegisterExplicitAsync(connection.ConnectionId,
-                    new(FishingChat.Replies(result, clock.GetUtcNow()), []), ct)
-                    .ConfigureAwait(false);
-            return true;
-        }
         if (route.Kind == ChatKind.PublicUpgrade)
         {
             if (publicUpgrade.Find(speaker) is not { } room || request.Aux != room.Id || !publicUpgrade.IsHere(room.Host)
@@ -178,41 +118,6 @@ internal sealed partial class GameSendChatCommandHandler(
                     await outbox.RegisterSessionNotiAsync(member.Session, line, ct).ConfigureAwait(false);
             return true;
         }
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && LuckyBalloonPlayerProjection.TryParseChat(request.Text, out var action, out var openWindow))
-            return await PlayLuckyBalloonAsync(execution, recipient, request.Metadata, action, openWindow, ct).ConfigureAwait(false);
-
-        if (!isItemLink && route.Kind == ChatKind.Area && hotDeals.Enabled && IsHotDealLine(request.Text))
-            return await HandleHotDealAsync(execution, recipient, request, ct).ConfigureAwait(false);
-        if (!isItemLink && route.Kind == ChatKind.Area && IsSeriaDecorationLine(request.Text))
-            return await HandleSeriaDecorationAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await phoenixWeapon.TryHandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false))
-            return true;
-
-        if (!isItemLink && route.Kind == ChatKind.Area && phantomAnvil.Handles(request))
-        {
-            await phantomAnvil.HandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
-            return true;
-        }
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await slotChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
-            return true;
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await farmChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
-            return true;
-
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await bingoChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
-            return true;
-
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await FatigueRewardPlayerAction.TryHandleChatAsync(execution, recipient, request.Text, fatigueReward,
-                units, outbox, clock, ct).ConfigureAwait(false))
-            return true;
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await diceBoardChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
-            return true;
 
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
@@ -279,40 +184,6 @@ internal sealed partial class GameSendChatCommandHandler(
         logger.LogDebug("Chat character={Character} mode={Mode} kind={Kind} recipients={Recipients}",
             speaker.CharacterId, request.Mode, route.Kind, members.Count);
         return true;
-    }
-
-    private async ValueTask<bool> PlayLuckyBalloonAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
-        GameMessageMetadata metadata, LuckyBalloonAction action, bool openWindow, CancellationToken ct)
-    {
-        var at = clock.GetUtcNow();
-        var stale = action.Kind != LuckyBalloonActionKind.Status && GameRequestFreshness.IsStale(metadata);
-        if (action.Kind == LuckyBalloonActionKind.OpenBox)
-        {
-            if (stale) return false;
-            var opened = await units.WriteAsync<(bool Opened, GameExplicitMessageDelivery? Delivery)>(
-                execution, new("LuckyBalloonOpenBox", [recipient], Footprint: CommandFootprintMode.NonRequest), async (unit, token) =>
-            {
-                var result = await balloons.OpenCarriedBoxAsync(recipient.Session, unit.Footprint, token).ConfigureAwait(false);
-                if (result is not { LuckyBalloon: { } box, OpeningReceipt: { } receipt }) return (false, null);
-                return (true, new([.. GameInventoryDelivery.Notifications(receipt), new LuckyBalloon.LuckyBalloonBoardMessage(box.State)], []));
-            }, ct).ConfigureAwait(false);
-            await outbox.RegisterSessionExplicitAsync(recipient.Session, opened.Delivery ??
-                new([new GameServerNoticeMessage("[8周年幸运气球] 无可用礼盒，或活动、地点及每日开盒上限不允许使用。", GameServerNoticeModes.ChatLine)], []), ct)
-                .ConfigureAwait(false);
-            return opened.Opened;
-        }
-        LuckyBalloonResult result;
-        if (action.Kind == LuckyBalloonActionKind.Status)
-            result = await units.WriteAsync(execution, new("LuckyBalloonStatus", [recipient], Footprint: CommandFootprintMode.None),
-                (_, token) => balloons.PlayAsync(recipient.Session, action, at, null, token), ct).ConfigureAwait(false);
-        else if (stale)
-            result = new(LuckyBalloonOutcome.Duplicate);
-        else
-            result = await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient], Footprint: CommandFootprintMode.NonRequest),
-                (unit, token) => balloons.PlayAsync(recipient.Session, action, at, unit.Footprint, token), ct).ConfigureAwait(false);
-        await outbox.RegisterSessionExplicitAsync(recipient.Session, LuckyBalloonPlayerProjection.Compose(result, openWindow: openWindow), ct)
-            .ConfigureAwait(false);
-        return LuckyBalloonPlayerProjection.Succeeded(result);
     }
 
     private async ValueTask<ChatFacts> ReadFactsAsync(SelectedSessionIdentity speaker, ChatRoute route,

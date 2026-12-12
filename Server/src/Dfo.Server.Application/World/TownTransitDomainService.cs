@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
@@ -31,16 +30,16 @@ internal sealed class TownTransitDomainService(
     IExpertStoreDomainService expertStores,
     IChannelEntryDomainService channels,
     RoundTableQuestPolicy roundTable,
-    IEventManagementDomainService events,
+    IContentGate gate,
     ICharacterDomainService characters,
-    AdventurerTrainingRuleService training,
+    TownAccessParticipants townAccess,
     TimeProvider clock,
     IEpicRoadAccessDomainService epicRoad,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
     private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
 
-    public async ValueTask<TownCrossingRefusal?> RefuseCrossingAsync(
+    public async ValueTask<TownCrossingDenial?> RefuseCrossingAsync(
         SelectedSessionIdentity session,
         CharacterPositionState standing,
         byte townId,
@@ -49,24 +48,33 @@ internal sealed class TownTransitDomainService(
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
+        // A participant's town answers for itself: every crossing that lands in it, and every one that leaves it.
+        if (townAccess.Find(townId) is { } arriving
+            && await arriving.RefuseArrivalAsync(session, standing, areaId, cancellationToken).ConfigureAwait(false) is { } arrival)
+            return new(TownCrossingRefusal.TownAccess, arrival);
+        if (standing.TownId != townId && townAccess.Find(standing.TownId) is { } departing
+            && await departing.RefuseDepartureAsync(session,
+                    await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false),
+                    townId, areaId, cancellationToken).ConfigureAwait(false) is { } departure)
+            return new(TownCrossingRefusal.TownAccess, departure);
+        return await RefuseOrdinaryCrossingAsync(session, standing, townId, areaId, cancellationToken).ConfigureAwait(false)
+            is { } refusal ? new(refusal) : null;
+    }
+
+    private async ValueTask<TownCrossingRefusal?> RefuseOrdinaryCrossingAsync(
+        SelectedSessionIdentity session,
+        CharacterPositionState standing,
+        byte townId,
+        byte areaId,
+        CancellationToken cancellationToken)
+    {
         if (townId == IEpicRoadDomainService.TownId && standing.TownId != townId
             && (areaId != 0 || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
                 || !await epicRoad.CanEnterTownAsync(session, cancellationToken).ConfigureAwait(false)))
             return TownCrossingRefusal.EpicRoadEntry;
 
-        if (townId == AdventurerTrainingEvent.ActivityTown && standing.TownId != townId
-            && (areaId != 0 || !training.IsEntrySourceTown(standing.TownId)
-                || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
-                || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
-                || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false) is not { } character
-                || !training.MeetsMinimumLevel(character.Level)))
-            return TownCrossingRefusal.AdventurerTrainingEntry;
-        if (standing.TownId == AdventurerTrainingEvent.ActivityTown && townId != standing.TownId
-            && (await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false)
-                is not { } homePosition || homePosition.TownId != townId || homePosition.AreaId != areaId))
-            return TownCrossingRefusal.AdventurerTrainingEntry;
         if (KronosDungeonRuleService.RequiresTownAdmission(standing.TownId, townId)
-            && !await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
+            && !await gate.IsAvailableAsync(GatedContent.Town(townId), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
             return TownCrossingRefusal.KronosClosed;
         if (roundTable.Enabled && townId == RoundTableDungeonRuleService.ResearchTown
             && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
@@ -77,26 +85,12 @@ internal sealed class TownTransitDomainService(
             var fromSeriaRoom = onlineCharacters.StandingOf(session) is { Area: var source }
                 && await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false);
             var eventOpen = fromSeriaRoom
-                && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                && await gate.IsAvailableAsync(ThreeKingdomsDungeonRuleService.Activity, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             var progress = eventOpen
                 ? await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
                 : null;
             if (ThreeKingdomsDungeonRuleService.RefuseCampEntry(fromSeriaRoom, eventOpen, progress?.Level) is { } refusal)
                 return refusal;
-        }
-
-        if (townId == FarmEvent.TownId)
-        {
-            if (areaId != 0 || (standing.TownId != FarmEvent.TownId
-                && (!await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
-                    || !await events.IsOpenAsync<FarmEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))))
-                return TownCrossingRefusal.FarmEntry;
-        }
-        else if (standing.TownId == FarmEvent.TownId)
-        {
-            var home = await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false);
-            if (home is null || home.TownId != townId || home.AreaId != areaId)
-                return TownCrossingRefusal.FarmExit;
         }
 
         if (GuildHallTown.Is(townId))
@@ -131,9 +125,7 @@ internal sealed class TownTransitDomainService(
     }
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        destination.TownId is FarmEvent.TownId or IEpicRoadDomainService.TownId
-            ? (standing.TownId == destination.TownId ? null : standing)
-            : placement.StoredPositionAfter(standing, destination);
+        placement.StoredPositionAfterCrossing(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(
         SelectedSessionIdentity session,
@@ -280,11 +272,10 @@ internal sealed class TownTransitDomainService(
     private async ValueTask<int?> AreaInstanceAsync(
         SelectedSessionIdentity session, int townId, CancellationToken cancellationToken)
     {
-        if (townId == FarmEvent.TownId) return session.AccountId.Value;
         if (GuildHallTown.Is(townId))
             return await halls.InstanceForAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
 
-        return placement.AreaInstance(townId, placement.IsHouseholdTown(townId)
+        return placement.AreaInstance(townId, session.AccountId, placement.IsHouseholdTown(townId)
             ? await housing.InstanceAsync(session, cancellationToken).ConfigureAwait(false)
             : null);
     }

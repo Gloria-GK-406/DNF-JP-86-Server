@@ -9,8 +9,7 @@ namespace Dfo.Server.Application.World;
 internal sealed record RoundTableRewardPolicy(int NormalSeals, int GuildSeals, int CamlannSeals);
 internal sealed record RoundTableAdmissionOptions(bool AllowSoloGuildRoute);
 
-internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards, RoundTableAdmissionOptions admission,
-    ITownDefinitionSource towns)
+internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards, RoundTableAdmissionOptions admission)
 {
     internal const byte MinimumLevel = 50;
     internal const int DailyEntries = 1;
@@ -41,19 +40,6 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
     public static bool AllowsPartySize(int participantCount, bool requiresGuildParty) =>
         participantCount >= (requiresGuildParty ? 2 : 1) && participantCount <= 4;
 
-    public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
-    {
-        var npcId = EntranceNpc.Position.NpcId;
-        var seria = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
-        if (seria is null || (await towns.GetNpcIdsAsync(seria.MapPath, ct).ConfigureAwait(false)).Contains(npcId))
-            return false;
-
-        // An unqualified map lookup only reports IDs shared by both regional variants.
-        // A placement in either variant would still duplicate the dynamic NPC.
-        return !(await towns.GetNpcIdsAsync("common/(r)gate_seria.map", ct).ConfigureAwait(false)).Contains(npcId)
-            && !(await towns.GetNpcIdsAsync("common/(f)gate_seria.map", ct).ConfigureAwait(false)).Contains(npcId);
-    }
-
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {
         NormalCamelot => NormalArena,
@@ -70,16 +56,4 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
     public static bool AllowsTraversal(DungeonLayout layout, IEnumerable<int> kills, MazeCell target) =>
         layout.Mode.Kind != DungeonRunKind.RoundTable || layout.DungeonId != Camlann || target != layout.BossCell
         || (kills.Contains(WestGatekeeper) && kills.Contains(EastGatekeeper));
-}
-
-public sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
-{
-    private const string Title = "圆桌骑士";
-
-    public static ManagedEventDefinition Definition { get; } = new(10001, "round-table-dungeons",
-        new(0, "first", false, Title, Title, "50级开放。公会路线需要至少两名同公会队员。", "", "", null, null),
-        SupportsNewSeason: false);
-
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [new(Definition.EventId, "", "", "", "", "", config.StartsAt!.Value, config.EndsAt!.Value, "") { HasDetail = false }];
 }

@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Application.Characters;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
@@ -20,7 +19,7 @@ internal sealed class QuestFactsDomainService(ICharacterContainerDomainService c
     IItemDomainStore items, IGiantDragonCrystalExchangeDomainService crystalExchange,
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService marriage,
     Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService southern, IExpertJobQueryDomainService expertJobs,
-    RoundTableQuestPolicy roundTable, GrowthSupportRescueQuest rescue) : IQuestFactsDomainService
+    RoundTableQuestPolicy roundTable, QuestRuleParticipants questRules) : IQuestFactsDomainService
 {
     public async ValueTask<QuestHoldingsFacts> HoldingsAsync(CharacterId character, CancellationToken ct)
     {
@@ -62,6 +61,6 @@ internal sealed class QuestFactsDomainService(ICharacterContainerDomainService c
             EligibleWeddingQuestIds = await marriage.EligibleQuestIdsAsync(account, character, ct).ConfigureAwait(false),
             SouthernDaleQuestAvailable = await southern.CanAcceptAsync(character, ct).ConfigureAwait(false),
             RoundTableQuestsOpen = await roundTable.IsOpenAsync(ct).ConfigureAwait(false),
-            GrowthSupportRescueAvailable = await rescue.CanOfferAsync(character, ct).ConfigureAwait(false) };
+            RegisteredQuestOffers = await questRules.OffersAsync(character, ct).ConfigureAwait(false) };
     }
 }

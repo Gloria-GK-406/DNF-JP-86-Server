@@ -43,7 +43,7 @@ public sealed class YundyRunWireTests
         await player.FenceAsync(ct);
         Assert.Equal(0L, await InventoryRewardAsync(server, 1, ct));
 
-        await StartAsync(player, ct, native: true);
+        await StartAsync(player, ct);
         var run = Assert.IsType<DungeonRunState>(runs.Find(owner));
         Assert.IsType<DungeonRunMode.YundyRun>(run.Layout.Mode);
         Assert.InRange(run.CurrentRoomMapId, 80000, 80004);
@@ -87,8 +87,9 @@ public sealed class YundyRunWireTests
         await player.SendAsync(0x0015, Ints(490003405, 1, 101214, 20203), ct);
         var purchase = await player.ReadUntilAsync(frame => frame.Is(1, 0x0015), ct);
         Assert.True(purchase.Body[0] == 1, Convert.ToHexString(purchase.Body));
-        await player.SendAsync(0x0011, Chat("!yundyrun exchange 5"u8), ct);
-        await ReadNoticeAsync(player, "已兑换道具 490003405", ct);
+        await player.SendAsync(0x0015, Ints(490003405, 1, 101214, 20203), ct);
+        purchase = await player.ReadUntilAsync(frame => frame.Is(1, 0x0015), ct);
+        Assert.True(purchase.Body[0] == 1, Convert.ToHexString(purchase.Body));
         var balances = await server.QueryAsync("""
             SELECT id,count FROM item_slots WHERE id IN (490003405,490003423) ORDER BY id;
             """, ct);
@@ -106,8 +107,7 @@ public sealed class YundyRunWireTests
         Assert.DoesNotContain(player.Frames.Skip(beforeAbandon), HasFragmentUpdate);
         Assert.Equal(53L, await InventoryRewardAsync(server, 1, ct));
         Assert.Empty(await RewardsAsync(server, ct));
-        await player.SendAsync(0x0011, EntryChat(), ct);
-        await ReadNoticeAsync(player, "今日入场次数已用完", ct);
+        Assert.Equal(DailyEntryLimitReached, await RefusedEntryAsync(player, ct));
         Assert.Null(runs.Find(owner));
 
         var (mId, ticket) = await server.IssueTicketAsync("yundy-runner", ct);
@@ -118,8 +118,7 @@ public sealed class YundyRunWireTests
         await FillMaterialBagAsync(server, 2, ct);
         await other.SelectCharacterAsync(ct, rosterIndex: 1);
         Assert.Contains(other.Frames, frame => HasRemaining(frame, 0));
-        await other.SendAsync(0x0011, EntryChat(), ct);
-        await ReadNoticeAsync(other, "今日入场次数已用完", ct);
+        Assert.Equal(DailyEntryLimitReached, await RefusedEntryAsync(other, ct));
         Assert.Null(runs.Find(new CharacterId(2)));
         var attempts = await server.QueryAsync("SELECT COUNT(*) FROM event_consumed_runs WHERE event_id=6001;", ct);
         Assert.Equal(2L, Assert.Single(attempts)[0]);
@@ -151,8 +150,7 @@ public sealed class YundyRunWireTests
         await using (var closed = await CharacterizationHost.StartAsync(null, ct))
         {
             using var player = await closed.EnterWorldAsync("closed", "yundy-closed", "RunClosed", ct);
-            await player.SendAsync(0x0011, EntryChat(), ct);
-            await ReadNoticeAsync(player, "活动未开放", ct);
+            Assert.Equal(OutsideOpeningHours, await RefusedEntryAsync(player, ct));
             Assert.Null(closed.Services.DungeonRuns().Find(new CharacterId(1)));
         }
 
@@ -163,8 +161,7 @@ public sealed class YundyRunWireTests
         await OpenAsync(open, CharacterizationHost.Now, ct);
         using var low = await open.EnterWorldAsync("low", "yundy-low", "RunLow", ct,
             () => SetLevelAsync(open, 1, 16, ct));
-        await low.SendAsync(0x0011, EntryChat(), ct);
-        await ReadNoticeAsync(low, "需要达到 17 级", ct);
+        Assert.Equal(LevelTooLow, await RefusedEntryAsync(low, ct));
         Assert.Null(open.Services.DungeonRuns().Find(new CharacterId(1)));
         Assert.Empty(await open.QueryAsync("SELECT run_id FROM event_consumed_runs WHERE event_id=6001;", ct));
     }
@@ -249,24 +246,33 @@ public sealed class YundyRunWireTests
     private static bool HasNativeEvent(WireFrame frame) =>
         frame.Is(0, 0x006C) && frame.Body.IndexOf(new byte[] { 0x0E, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) >= 0;
 
-    private static async Task StartAsync(WireClient player, CancellationToken ct, bool native = false)
+    private static async Task StartAsync(WireClient player, CancellationToken ct)
     {
-        if (native)
-        {
-            // The NPC asks for its directed DGN, then requests native Normal difficulty.
-            await player.SendAsync(0x000F, BitConverter.GetBytes(YundyRun.DungeonId), ct);
-            await player.SendAsync(0x0010, [.. BitConverter.GetBytes(YundyRun.DungeonId), .. new byte[11]], ct);
-            var selectionOpened = await player.ReadUntilAsync(frame => frame.Is(1, 0x000F), ct);
-            Assert.Equal(1, selectionOpened.Body[0]);
-        }
-        else
-        {
-            await player.SendAsync(0x0011, EntryChat(), ct);
-        }
-        var dungeon = await player.ReadUntilAsync(frame => frame.Is(0, 0x001C) || frame.Is(0, 0x01F7), ct);
-        Assert.True(dungeon.Is(0, 0x001C), dungeon.Body.Length > 5 ? Encoding.UTF8.GetString(dungeon.Body[5..]) : "Entry notice");
+        // The NPC asks for its directed DGN, then requests native Normal difficulty.
+        await player.SendAsync(0x000F, BitConverter.GetBytes(YundyRun.DungeonId), ct);
+        await player.SendAsync(0x0010, [.. BitConverter.GetBytes(YundyRun.DungeonId), .. new byte[11]], ct);
+        var selectionOpened = await player.ReadUntilAsync(frame => frame.Is(1, 0x000F), ct);
+        Assert.Equal(1, selectionOpened.Body[0]);
+        var dungeon = await player.ReadUntilAsync(frame => frame.Is(0, 0x001C) || frame.Is(1, 0x0010), ct);
+        Assert.True(dungeon.Is(0, 0x001C), Convert.ToHexString(dungeon.Body));
         Assert.Equal(YundyRun.DungeonId, BinaryPrimitives.ReadInt32LittleEndian(dungeon.Body));
         await player.ReadUntilAsync(frame => frame.Is(0, 0x001D), ct);
+    }
+
+    private const byte OutsideOpeningHours = 0xF5;
+    private const byte DailyEntryLimitReached = 0xF6;
+    private const byte LevelTooLow = 0xAC;
+
+    /// <summary>Asks for the directed entry and returns the refusal code of the native selection reply.</summary>
+    private static async Task<byte> RefusedEntryAsync(WireClient player, CancellationToken ct)
+    {
+        await player.SendAsync(0x000F, BitConverter.GetBytes(YundyRun.DungeonId), ct);
+        await player.SendAsync(0x0010, [.. BitConverter.GetBytes(YundyRun.DungeonId), .. new byte[11]], ct);
+        var reply = await player.ReadUntilAsync(frame => frame.Is(0, 0x001C) || frame.Is(1, 0x0010), ct);
+        Assert.True(reply.Is(1, 0x0010), "The directed entry was expected to be refused.");
+        Assert.Equal(0, reply.Body[0]);
+        await player.FenceAsync(ct);
+        return reply.Body[1];
     }
 
     private static async Task LoadAsync(WireClient player, CancellationToken ct)
@@ -282,15 +288,6 @@ public sealed class YundyRunWireTests
         Assert.Equal(new byte[] { 1 }, response.Body.ToArray());
         await player.FenceAsync(ct);
     }
-
-    private static async Task<string> ReadNoticeAsync(WireClient player, string phrase, CancellationToken ct)
-    {
-        var frame = await player.ReadUntilAsync(value => IsNotice(value, phrase), ct);
-        return Encoding.UTF8.GetString(frame.Body[5..]);
-    }
-
-    private static bool IsNotice(WireFrame frame, string phrase) => frame.Is(0, 0x01F7) && frame.Body.Length > 5
-        && frame.Body[0] == 2 && Encoding.UTF8.GetString(frame.Body[5..]).Contains(phrase, StringComparison.Ordinal);
 
     private static Task<IReadOnlyList<object?[]>> RewardsAsync(CharacterizationHost server, CancellationToken ct) =>
         server.QueryAsync("SELECT item_count FROM mailbox_attachments WHERE item_template_id=490003423;", ct);
@@ -329,11 +326,6 @@ public sealed class YundyRunWireTests
 
     private static byte[] Ints(int a, int b, int c, int d) =>
         [.. BitConverter.GetBytes(a), .. BitConverter.GetBytes(b), .. BitConverter.GetBytes(c), .. BitConverter.GetBytes(d)];
-
-    private static byte[] EntryChat() => Chat("!yundyrun"u8);
-
-    private static byte[] Chat(ReadOnlySpan<byte> text) =>
-        [3, 0, 0, 0, 0, 0, 0, .. BitConverter.GetBytes(text.Length), .. text];
 
     private static byte[] Report(byte kind, uint pending, uint total = 0, uint bonus = 0)
     {

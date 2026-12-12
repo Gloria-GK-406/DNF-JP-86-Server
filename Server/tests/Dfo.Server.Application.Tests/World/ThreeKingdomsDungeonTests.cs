@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;

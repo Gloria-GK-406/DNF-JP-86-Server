@@ -10,6 +10,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.SeriaDecoration;
 
@@ -64,14 +65,7 @@ internal sealed class SeriaDecorationParticipant(ISeriaDecorationDomainService d
         if (room is not { } area || await decoration.ProjectionAsync(context.Session.CharacterId, area.Town, area.Area,
             context.At, ct).ConfigureAwait(false) is not { } stage)
             return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshTail,
-            ManagedEventClientMoment.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
-            _ => ManagedEventClientAnchor.AfterTownReturn,
-        };
-        return [new(anchor, [new SeriaDecorationStage(checked((ushort)stage))])];
+        return [new([new SeriaDecorationStage(checked((ushort)stage))])];
     }
 }
 

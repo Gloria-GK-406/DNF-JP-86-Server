@@ -10,9 +10,16 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class JewelryBattleRuleService(JewelryBattleOptions options, IItemPlacementRuleService items,
-    IMaterialConsumptionRuleService materials, IDungeonDefinitionSource dungeons) : IOnlineRefilledTicketRule
+    IMaterialConsumptionRuleService materials, IDungeonDefinitionSource dungeons, ITownDefinitionSource towns)
+    : IOnlineRefilledTicketRule
 {
     internal const int NpcId = 20208;
+
+    internal static TownNpcPlacement Entrance { get; } = new(2, 0, new(330, 339) { NpcId = NpcId }, FacesLeft: false);
+
+    // Cashy stands in Seria's room; a content layout that makes that area something else has no place for her.
+    internal async ValueTask<bool> CanPlaceEntranceAsync(CancellationToken ct) =>
+        (await towns.GetAsync(Entrance.TownId, ct).ConfigureAwait(false))?.AreaAt(Entrance.AreaId) is { Kind: TownAreaKind.Gate };
     private const int Ticket = 490003590;
     private const int Coin = 490003582;
     private const int DailyLimit = 5;
@@ -28,7 +35,8 @@ internal sealed class JewelryBattleRuleService(JewelryBattleOptions options, IIt
     public int TicketItemId => Ticket;
     internal bool SendsDailyTicket => options.DailyTicketMail;
     internal bool OwnsShop(int npcId) => npcId == NpcId;
-    internal bool IsFragment(int itemId) => itemId == JewelryBattleView.FragmentItemId;
+    internal IReadOnlyCollection<int> FragmentItemIds { get; } = [JewelryBattleView.FragmentItemId];
+    internal bool IsFragment(int itemId) => FragmentItemIds.Contains(itemId);
     internal bool SupportsDifficulty(uint difficulty) => difficulty <= 2;
     internal bool AllowsPlayAt(ItemUsePlace? place) => place == ItemUsePlace.SeriaRoom;
     internal bool SupportsReport(uint finish) => finish <= 1;

@@ -15,9 +15,8 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
     : IDiceBoardDomainService
 {
     public async ValueTask<DiceBoardResult> PlayAsync(SelectedSessionIdentity player, DiceBoardAction action,
-        string? turnCode, CancellationToken ct)
+        CancellationToken ct)
     {
-        if (action == DiceBoardAction.Help) return new(DiceBoardStatus.Help);
         if (towns.Find(player.CharacterId)?.Session != player) return new(DiceBoardStatus.TownOnly);
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
@@ -51,7 +50,7 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
             if (rules.HasEarnedAllFatigueRolls(consumed)) break;
         }
         var allowance = rules.Allowance(consumed);
-        DiceBoardView View(DiceBoardProgress current) => rules.View(current, configuration.Revision, allowance);
+        DiceBoardView View(DiceBoardProgress current) => rules.View(current, allowance);
 
         var view = View(progress);
         if (action == DiceBoardAction.Show)
@@ -59,8 +58,8 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
             if (progress != saved) await store.SaveAsync(account, season, progress, ct).ConfigureAwait(false);
             return new(DiceBoardStatus.Ready, view);
         }
-        if (saved is null) return new(DiceBoardStatus.Help);
-        if (action == DiceBoardAction.Roll && !string.Equals(turnCode, view.TurnCode, StringComparison.Ordinal)) return new(DiceBoardStatus.StaleTurn, view);
+        // A roll before the board was ever shown has nothing to move.
+        if (saved is null) return new(DiceBoardStatus.NotStarted);
         if (view.Rolls == 0 && !view.Bonus) return new(DiceBoardStatus.NoRolls, view);
 
         var (next, result) = rules.Roll(configuration, progress, session, random);

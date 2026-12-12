@@ -61,13 +61,11 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return new(PhantomAnvilOutcome.Closed);
         if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId)?.Session != session)
             return new(PhantomAnvilOutcome.NotInTown);
-        if (action is PhantomAnvilAction.Daily or PhantomAnvilAction.NativeDaily)
+        if (action == PhantomAnvilAction.Daily)
         {
             if (!await progress.TryRecordAsync(session.AccountId, season, DailyKey(now), 1, ct))
                 return new(PhantomAnvilOutcome.AlreadyClaimed);
-            var grant = action == PhantomAnvilAction.NativeDaily
-                ? new ItemDeliveryGrant(PhantomAnvilRuleService.DailyBoxItemId, 1)
-                : new ItemDeliveryGrant(PhantomAnvilRuleService.HammerItemId, rules.DailyHammers);
+            var grant = new ItemDeliveryGrant(PhantomAnvilRuleService.DailyBoxItemId, 1);
             await MailAsync(session, grant, ct);
             return new(PhantomAnvilOutcome.DailyGranted, Mailed: grant);
         }
@@ -75,7 +73,7 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         var uid = await progress.ReadAsync(session.AccountId, season, WeaponKey, ct);
         if (uid is null)
             return await ClaimWeaponAsync(session, season, action, argument, ct);
-        if (action is PhantomAnvilAction.Weapon or PhantomAnvilAction.NativeWeapon)
+        if (action == PhantomAnvilAction.Weapon)
             return new(PhantomAnvilOutcome.AlreadyClaimed);
         var instance = await equipment.Of(session.CharacterId).FindAsync(uid.Value, ct);
         var target = instance is null ? null : await instance.ReadAsync(ct);
@@ -97,8 +95,6 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         if (requiredMaterial is { } source)
             hammers = hammers.Where(item => item.BusinessSlot == source).ToArray();
         var available = (int)Math.Min(int.MaxValue, hammers.Sum(item => (long)item.Count));
-        if (action != PhantomAnvilAction.Upgrade)
-            return new(PhantomAnvilOutcome.Quote, level, available, tier.HammerCost, tier.FailureWeight);
         if (argument != level)
             return new(PhantomAnvilOutcome.StaleQuote, level);
         if (available < tier.HammerCost)
@@ -129,7 +125,7 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         }
         return new(result.Outcome, result.Level,
             available - tier.HammerCost, tier.HammerCost, Mailed: mailed, Debits: consumed.Debits,
-            EquipmentSlot: slot, Equipment: changed.Snapshot);
+            Equipment: changed.Snapshot);
     }
 
     private async ValueTask<PhantomAnvilResult> ClaimWeaponAsync(SelectedSessionIdentity session, string season,
@@ -137,14 +133,9 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     {
         var identity = await characters.Get(session.CharacterId).IdentityAsync(ct);
         var choices = identity is null ? [] : rules.Choices(identity.Job);
-        var itemId = action switch
-        {
-            PhantomAnvilAction.NativeWeapon when choice >= 0 && choice < choices.Count => choices[choice],
-            PhantomAnvilAction.Weapon when choice > 0 && choice <= choices.Count => choices[choice - 1],
-            _ => 0,
-        };
-        if (itemId == 0)
-            return new(PhantomAnvilOutcome.ChooseWeapon, WeaponChoices: choices);
+        if (action != PhantomAnvilAction.Weapon || choice < 0 || choice >= choices.Count)
+            return new(PhantomAnvilOutcome.ChooseWeapon);
+        var itemId = choices[choice];
         var grant = new ItemDeliveryGrant(itemId, 1);
         var receipt = await MailAsync(session, grant, ct);
         var uid = receipt.MailedItems.Single().ItemUid

@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
@@ -13,6 +14,7 @@ internal static class GrowthEquipmentRegistration
 {
     internal static IServiceCollection AddGrowthEquipmentSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<GrowthWeaponDurationCoupon>();
         services.AddManagedEventClientParticipant<GrowthEquipmentClientParticipant>(
             new(ManagedEventClientAnchor.EntryBeforeCharacter, 10), new(ManagedEventClientAnchor.EntryAfterInformation, 30),
             new(ManagedEventClientAnchor.RefreshAfterInformation, 30), new(ManagedEventClientAnchor.AfterTownReturn, 35),

@@ -3,6 +3,8 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.DomainEvents;
+using Dfo.Server.Application.Inventory;
+using Dfo.Server.Application.Quests;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,14 +15,13 @@ internal static class GrowthSupportRegistration
     internal static IServiceCollection AddGrowthSupport(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddManagedEvent<GrowthSupportEvent>();
-        services.AddSingleton(new GrowthSupportCapsuleOptions(configuration.GetValue("GrowthSupport:EnableTownNpc", false)));
         var dungeonId = configuration.GetValue<int>("GrowthSupport:PlacementTestDungeonId");
         services.AddSingleton(new GrowthSupportPlacementTestOptions(dungeonId,
             configuration.GetValue<int>("GrowthSupport:PlacementTestMapId"),
             configuration.GetValue("GrowthSupport:PlacementTestX", 420),
             configuration.GetValue("GrowthSupport:PlacementTestY", 220)));
         services.AddSingleton<GrowthSupportRescueRuleService>();
-        services.AddSingleton<GrowthSupportRescueQuest>();
+        services.AddQuestRule<GrowthSupportRescueQuest>();
         if (dungeonId > 0)
         {
             services.AddSingleton<GrowthSupportCapsulePlacementRuleService>();
@@ -29,7 +30,8 @@ internal static class GrowthSupportRegistration
         services.AddSingleton<GrowthSupportCapsuleRuleService>();
         services.AddSingleton<GrowthSupportLevelRewardRuleService>();
         services.AddSingleton<IGrowthSupportCapsuleDomainService, GrowthSupportCapsuleDomainService>();
-        services.AddSingleton<GrowthSupportTownNpcRuleService>();
+        services.AddNpcShopParticipant<IGrowthSupportCapsuleDomainService>([GrowthSupportEvent.Guide.Position.NpcId], [],
+            (capsules, visit, ct) => capsules.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthSupportLevelSubscriber>(
             "growth-support.level-rewards", DomainEventDeliveryPolicy.Reliable);
         return services;

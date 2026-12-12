@@ -15,15 +15,14 @@ public interface ISeriaDecorationPersistence
     ValueTask ClearAsync(CancellationToken ct);
 }
 
-public enum SeriaDecorationOutcome { Viewed, Closed, WrongRoom, MissingMaterial, StaleStage, Decorated, Complete, RewardUnavailable }
+public enum SeriaDecorationOutcome { Closed, WrongRoom, MissingMaterial, Decorated, Complete, RewardUnavailable }
 
 public sealed record SeriaDecorationResult(SeriaDecorationOutcome Outcome, int Stage = 0,
-    MaterialDebit? Debit = null, int StageLimit = 0);
+    MaterialDebit? Debit = null);
 
 public interface ISeriaDecorationDomainService
 {
     ValueTask<int?> ProjectionAsync(CharacterId character, byte town, byte area, DateTimeOffset now, CancellationToken ct);
-    ValueTask<SeriaDecorationResult> ViewAsync(SelectedSessionIdentity session, CancellationToken ct);
     ValueTask IssueLoginMaterialAsync(SelectedSessionIdentity session, CancellationToken ct);
-    ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot? slot, int? expectedStage, CancellationToken ct);
+    ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
 }

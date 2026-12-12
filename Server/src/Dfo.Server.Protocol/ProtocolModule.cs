@@ -1,4 +1,4 @@
-using Dfo.Server.Protocol.Game.CaptureAntonie;
+using Dfo.Server.Protocol.Game.CaptureObjectMission;
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using Dfo.Server.Protocol.Game.PairPuzzle;
@@ -30,7 +30,7 @@ using Dfo.Server.Protocol.Game.RoomMechanisms;
 using Dfo.Server.Protocol.Game.EplpRechallenge;
 using Dfo.Server.Protocol.Game.SouthernDale;
 using Dfo.Server.Protocol.Game.BossTowerTicket;
-using Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+using Dfo.Server.Protocol.Game.DailyBossTower;
 using Dfo.Server.Protocol.Game.TauKingdom;
 using Dfo.Server.Protocol.Game.ReviveCoin;
 using Dfo.Server.Protocol.Game.SaveHotkeys;
@@ -285,6 +285,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddPvpBattleSlice();
         services.AddStreetAssaultBattleSlice(configuration);
         services.AddGameMessageSending();
+        services.TryAddSingleton<Game.ManagedEvents.ManagedEventReplayFrames>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink, ReplayStateProjectionDelivery>();
         services.AddDungeonsSlice();
         services.AddCharacterDeathSlice(configuration);
@@ -398,7 +399,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddStoryPauseSlice();
         services.AddEntranceSummonSlice();
         services.AddMonsterDeathSlice();
-        services.AddCaptureAntonieSlice();
+        services.AddCaptureObjectMissionSlice();
         services.AddBossTowerInfoSlice();
         services.AddBossTowerMapSlice();
         services.AddBossTowerRewardSlice();
@@ -417,6 +418,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddGameNotiMessageEncoder<SaoClearRewardNotification, SaoClearRewardEncoder>();
         services.AddDomainSubscriber<SaoTowerCleared, SaoTowerNotificationSubscriber>("sao-tower.notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddSouthernDaleSlice();
+        Game.SouthernDaleEntrance.SouthernDaleEntranceSlice.AddSouthernDaleEntranceSlice(services);
+        Game.RoundTableEntrance.RoundTableEntranceSlice.AddRoundTableEntranceSlice(services);
         services.AddBossTowerTicketSlice();
         services.AddDailyBossTowerTicketsSlice();
         services.AddTauKingdomSlice();
@@ -453,6 +456,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddResetSkillCommandsSlice();
         services.AddDarkKnightComboSlice();
         services.AddLuckyCharacterSlice();
+        Game.LuckyCharacterSchedule.LuckyCharacterScheduleSlice.AddLuckyCharacterScheduleSlice(services);
         services.AddMagicBoxBatchOpeningSlice();
         services.AddMagicBoxSingleOpeningSlice();
         services.AddVendingMachineSlice();

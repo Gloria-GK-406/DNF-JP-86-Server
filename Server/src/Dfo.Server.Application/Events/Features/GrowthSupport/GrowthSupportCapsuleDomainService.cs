@@ -10,9 +10,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record GrowthSupportCapsuleOptions(bool Enabled);
-
-internal sealed class GrowthSupportCapsuleDomainService(GrowthSupportCapsuleOptions options,
+internal sealed class GrowthSupportCapsuleDomainService(ManagedEventDeploymentSwitches switches,
     IEventManagementDomainService events, ITownAreaDomainService town, ICharacterDomainService characters,
     ICharacterConditionTable conditions, ICharacterActivityQuery activities, GrowthSupportCapsuleRuleService rules,
     ICharacterBusinessInventoryDomainService inventory, IMaterialConsumptionDomainService materials,
@@ -62,7 +60,7 @@ internal sealed class GrowthSupportCapsuleDomainService(GrowthSupportCapsuleOpti
     }
 
     private async ValueTask<bool> IsAtOpenNpcAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct) =>
-        options.Enabled && town.Find(session.CharacterId) is { } member && member.Session == session
+        switches.IsEnabled(GrowthSupportEvent.Definition, ManagedEventSurface.TownNpc) && town.Find(session.CharacterId) is { } member && member.Session == session
         && rules.CanUseGuide(member.Area.TownId, member.Area.AreaId, activities.Of(session))
         && await events.IsOpenAsync<GrowthSupportEvent>(now, ct).ConfigureAwait(false);
 

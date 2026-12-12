@@ -13,7 +13,7 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
 {
     private const int DailyEntries = 3;
     private const int CrestItemId = 490000132;
-    private const int EntranceNpc = 20118;
+    internal const int EntranceNpc = 20118;
     internal const int CampNpc = 20119;
     private const int MinimumLevel = 50;
     internal const int NormalRescue = 4115;
@@ -24,6 +24,8 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     internal static IReadOnlyList<int> DungeonIds { get; } = [NormalRescue, 4116, GuildRescue, GuildCastle];
 
     public bool Supports(int dungeonId) => DungeonIds.Contains(dungeonId);
+    /// <summary>The dungeons open together, so the first stands for the activity where no dungeon is being entered.</summary>
+    internal static GatedContent Activity { get; } = GatedContent.Dungeon(NormalRescue);
     public bool IsGuildVariant(int dungeonId) => dungeonId is GuildRescue or GuildCastle;
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {
@@ -76,21 +78,4 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     public static bool AllowsTraversal(DungeonLayout layout, IEnumerable<int> kills, MazeCell target) =>
         layout.Mode.Kind != DungeonRunKind.ThreeKingdoms || layout.DungeonId != GuildCastle
         || target != layout.BossCell || kills.Contains(GuildCaoCao);
-}
-
-internal sealed class ThreeKingdomsEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
-{
-    private const string Title = "三国副本";
-    // Dedicated PVF visibility key. The old content uses 2285 for both Zhuge Liang and Kronos.
-    internal const int NpcVisibilityEventId = 4115;
-    public static ManagedEventDefinition Definition { get; } = new(2285, "three-kingdoms-dungeons",
-        new(0, "first", false, Title, Title, "50级开放。公会模式可单人挑战，组队时须为同公会。", "", "",
-            null, null), SupportsNewSeason: false);
-
-    // The static Seria NPC queries presence of this identity. The client inserts detail-less rows too.
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [Definition.DetailedInfo(config, "") with
-        {
-            EventId = NpcVisibilityEventId, HasDetail = false, StartNotice = "", EndNotice = "",
-        }];
 }

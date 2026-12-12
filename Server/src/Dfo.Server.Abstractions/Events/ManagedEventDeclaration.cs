@@ -15,6 +15,21 @@ public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventCo
 {
     public ManagedEventScheduledTargets? ScheduledTargets { get; init; }
     public int? DefaultNewSeasonDurationDays { get; init; }
+    public ManagedEventControlledContent? ControlledContent { get; init; }
+    /// <summary>
+    /// Every <c>0x006C</c> row the event can send while open; <see cref="IManagedEventDynamicSurface.ProjectCalendar"/>
+    /// may choose among them or adjust their text and settings.
+    /// </summary>
+    public ImmutableArray<ManagedEventCalendarRow> Calendar { get; init; } = [];
+    public ImmutableArray<ManagedEventTownNpc> TownNpcs { get; init; } = [];
+    /// <summary>
+    /// The town NPCs stay with content until the GM first saves this event (or a linked one): the framework sends no
+    /// placement or removal for them before that.
+    /// </summary>
+    public bool TownNpcsAwaitConfiguration { get; init; }
+    /// <summary>Other managed events whose open state also shows this event's town NPCs, for an NPC that serves both.</summary>
+    public ImmutableArray<int> TownNpcsOpenWith { get; init; } = [];
+    public ManagedEventDeployment? Deployment { get; init; }
 
     public EventInfo DetailedInfo(EventConfiguration configuration, string linkKey) =>
         new(EventId, configuration.Title, configuration.ShortName, configuration.Description,
@@ -48,17 +63,15 @@ public interface IManagedEventSeasonReset
     ValueTask ResetSeasonAsync(CancellationToken ct);
 }
 
-public interface IManagedEventInfoContribution
-{
-    /// <summary>The managed event is open and the configuration has a complete period.</summary>
-    EventInfo[] ProjectInfo(EventConfiguration configuration);
-}
-
+/// <summary>
+/// Client schedule rows. Dungeon and quest rows list the controlled content in declared order, so each ID is written
+/// once; their value is the rows' position among the same frame kind.
+/// </summary>
 public sealed record ManagedEventScheduledTargets
 {
-    public ManagedEventScheduledRows<int>? Dungeons { get; init; }
+    public int? DungeonOrder { get; init; }
     public ManagedEventScheduledRows<(int Category, int ContentId)>? Activities { get; init; }
-    public ManagedEventScheduledRows<int>? Quests { get; init; }
+    public int? QuestOrder { get; init; }
 }
 
 /// <summary>A contribution's position among rows of the same frame kind. Preserve the declared order within Targets.</summary>

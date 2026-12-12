@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Scheduling;
@@ -21,6 +22,9 @@ internal static class HugePumpkinRegistration
         services.AddManagedEvent<HugePumpkinEvent>();
         services.TryAddSingleton<HugePumpkinRuleService>();
         services.TryAddSingleton<IHugePumpkinDomainService, HugePumpkinDomainService>();
+        services.AddNpcShopParticipant<IHugePumpkinDomainService>([HugePumpkinRuleService.FarmerNpcId], [],
+            (pumpkin, visit, ct) => pumpkin.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, HugePumpkinClearReward>());
         services.AddScoped<HugePumpkinDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new("huge-pumpkin.daily-refresh",
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(HugePumpkinDailyRefresh)));
@@ -37,7 +41,7 @@ internal sealed class HugePumpkinDailyRefresh(ISelectedSessionSnapshotQuery sess
         var online = sessions.Snapshot();
         if (online.Count > 0 && await managed.IsOpenAsync<HugePumpkinEvent>(clock.GetUtcNow(), ct))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(HugePumpkinDailyBuff.EventId, HugePumpkinDailyBuff.ResetSignal)), ct);
+                new EventsChanged(new EventRefreshReason.EventSignal(HugePumpkinDailyBuff.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct);
         return ScheduledTaskBusinessResult.Success;
     }
 }

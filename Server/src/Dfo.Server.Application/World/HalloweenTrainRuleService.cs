@@ -10,7 +10,7 @@ internal sealed record HalloweenTrainSettlementDecision(DateTimeOffset ReturnAt,
 
 internal sealed class HalloweenTrainRuleService(IDungeonStructureRuleService layouts, HalloweenTrainOptions options)
 {
-    private const int DungeonId = 4131;
+    internal const int DungeonId = 4131;
     private const int MapId = 25647;
     private const int InvitationId = 490003246;
     private const int CandyId = 490003247;

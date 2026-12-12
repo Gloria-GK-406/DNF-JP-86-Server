@@ -41,8 +41,7 @@ internal sealed class SeriaCommissionRuleService(IItemPlacementRuleService items
         return new(deadline, rules.WelcomeItemId, rules.CompletionItemId);
     }
 
-    internal bool CountsRun(DungeonRunState run) =>
-        run is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } };
+    internal bool CountsRun(DungeonClearSettled clear) => clear is { IsOrdinaryClear: true, Participated: true };
 
     internal async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration, CancellationToken ct)
     {

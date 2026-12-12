@@ -1,7 +1,10 @@
+using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,16 +26,5 @@ internal sealed class HotTimePlayerDomainService(HotTimeProgressService progress
         var layout = channel.IsPvp || returningToTown || state.AttributeStage == 0
             ? null : runs.Find(session.CharacterId)?.Layout;
         return rules.AttributeBuffFor(state, channel.IsPvp, returningToTown, layout);
-    }
-}
-
-internal static class HotTimeRegistration
-{
-    public static void AddHotTime(this IServiceCollection services)
-    {
-        services.AddManagedEvent<HotTimeEvent>();
-        services.TryAddSingleton<HotTimeRuleService>();
-        services.TryAddSingleton<HotTimeProgressService>();
-        services.TryAddSingleton<IHotTimePlayerDomainService, HotTimePlayerDomainService>();
     }
 }

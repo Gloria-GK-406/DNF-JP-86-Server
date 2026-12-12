@@ -8,13 +8,9 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource source, IDungeonRoomActorSource roomActors,
-    IItemPlacementRuleService items) : IHellDungeonEntryRuleService
+internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource source, IDungeonRoomActorSource roomActors)
+    : IHellDungeonEntryRuleService
 {
-    private const int FriendshipCoinItemId = 490000707;
-    private const int SoloFriendshipCoinCost = 8;
-    private const int FriendshipClearCoinReward = 1;
-
     public ValueTask<HellDungeonDefinition?> GetRulesAsync(int dungeonId, CancellationToken token) =>
         source.GetAsync(dungeonId, token);
 
@@ -34,38 +30,20 @@ internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource s
     }
 
     public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel,
-        bool friendshipOpen, bool hasMultipleAccounts)
+        HellEntryOffer? offer)
     {
         // Upstream admission convention, not a PVF-defined count. See Document/tasks/manual-hell-entry/implementation.md.
         var count = minimumLevel <= 44 ? 0 : (40 * minimumLevel - 1800) / 100 + 10;
         if (count <= 0) return [];
 
-        var discount = friendshipOpen && hasMultipleAccounts;
-        var invitationCount = discount ? (count + 1) / 2 : count;
+        var invitationCount = offer is { HalvesInvitations: true } ? (count + 1) / 2 : count;
         var freePasses = rules.FreePasses.Where(ticket => ticket.ItemId > 0 && ticket.Count > 0).ToImmutableArray();
         var invitations = rules.TicketIds.Where(id => id > 0)
             .Select(id => new HellTicketAlternative(id, invitationCount)).ToImmutableArray();
-        if (!friendshipOpen || freePasses.IsEmpty && invitations.IsEmpty)
+        if (offer is null || freePasses.IsEmpty && invitations.IsEmpty)
             return [.. freePasses, .. invitations];
 
-        var coins = new HellTicketAlternative(FriendshipCoinItemId,
-            discount ? SoloFriendshipCoinCost / 2 : SoloFriendshipCoinCost);
-        return [.. freePasses, coins, .. invitations];
-    }
-
-    public async ValueTask<bool> HasUsableFriendshipCoinAsync(CancellationToken cancellationToken) =>
-        await items.PlacementForAsync(FriendshipCoinItemId, cancellationToken).ConfigureAwait(false) is
-            { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: BusinessInventorySpace.Material };
-
-    public ItemDeliveryGrant? FriendshipClearReward(DungeonRunState run, AccountId account, CharacterId character)
-    {
-        if (run.Layout.Mode is not DungeonRunMode.Hell { Plan.FriendshipParty: true }
-            || run.Layout.IsPractice || !run.ClearOpen || !run.HellPartyDefeated
-            || run.ClearParticipants.Select(member => member.AccountId).Distinct().Take(2).Count() < 2
-            || !run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account))
-            return null;
-
-        return new(FriendshipCoinItemId, FriendshipClearCoinReward);
+        return [.. freePasses, offer.Alternative, .. invitations];
     }
 
     public async ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,

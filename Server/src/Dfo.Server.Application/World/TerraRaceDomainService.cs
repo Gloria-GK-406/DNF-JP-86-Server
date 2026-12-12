@@ -17,15 +17,6 @@ using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class TerraRaceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
-{
-    public static ManagedEventDefinition Definition { get; } = new(ITerraRaceDomainService.EventId, "terra-race",
-        new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
-            "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
-}
-
 internal sealed class TerraRaceTownRuleService(ITownDefinitionSource towns)
 {
     private const int EntranceNpcId = 207;
@@ -60,12 +51,12 @@ internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int Rewar
     }
 }
 
-internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IEventManagementDomainService activities,
+internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IContentGate gate,
     IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
     IItemDeliveryDomainService delivery, IDailyDungeonEntryLedger entries, IDailyResetRuleService days, TimeProvider clock) : ITerraRaceDomainService
 {
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
-        activities.IsOpenAsync<TerraRaceEvent>(at, ct);
+        gate.IsAvailableAsync(GatedContent.Dungeon(ITerraRaceDomainService.DungeonId), at, ct);
 
     public async ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)
@@ -74,7 +65,7 @@ internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IEventM
 
     private async ValueTask<EventConfiguration?> OpenConfigurationAsync(DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)
-            ? await configurations.ConfigurationAsync(TerraRaceEvent.Definition.EventId, ct).ConfigureAwait(false)
+            ? await configurations.ConfigurationAsync(ITerraRaceDomainService.EventId, ct).ConfigureAwait(false)
             : null;
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
@@ -152,13 +143,10 @@ internal static class TerraRaceRegistration
 {
     internal static void AddTerraRace(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddManagedEvent<TerraRaceEvent>();
+        services.AddTerraRaceEntrance();
         services.TryAddSingleton(TerraRaceOptions.From(configuration));
         services.TryAddSingleton<TerraRaceRuleService>();
         services.TryAddSingleton<ITerraRaceDomainService, TerraRaceDomainService>();
         services.TryAddSingleton<TerraRaceTownRuleService>();
-        services.AddScoped<DailyDungeonEntryRefresh<TerraRaceEvent>>();
-        services.AddScheduledTaskFactory(sp => new("terra-race.daily-refresh",
-            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<TerraRaceEvent>)));
     }
 }

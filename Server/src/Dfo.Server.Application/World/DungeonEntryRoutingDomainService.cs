@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Raids;
@@ -30,21 +31,24 @@ public sealed class DungeonEntryRoutingDomainService(
     IDimensionDungeonDomainService dimensions,
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
     IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
-    IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier,
+    IBattleshipGraciaDomainService carrier,
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
     IYundyRunDomainService yundyRun,
-    ITerraRaceDomainService terraRace, IAdventurerTrainingDomainService training,
+    ITerraRaceDomainService terraRace,
     ITownAreaDomainService townAreas, IEpicRoadDomainService epicRoad,
-    ITreasureCityDomainService treasureCity) : IDungeonEntryRoutingDomainService
+    ITreasureCityDomainService treasureCity,
+    IEnumerable<IDungeonEntryRoute> routes) : IDungeonEntryRoutingDomainService
 {
+    private readonly FrozenDictionary<int, IDungeonEntryRoute> routes = Index(routes);
+
     public DungeonEntryIntent? AuthorizeTownSelection(SelectedSessionIdentity session, int dungeonId,
         bool raidChannel, bool mirror, DungeonEntryIntent? selection)
     {
-        if (raidChannel || mirror || dungeonId != IAdventurerTrainingDomainService.VacationDungeon)
+        if (raidChannel || mirror || !routes.TryGetValue(dungeonId, out var route))
             return selection;
         var standing = townAreas.Find(session.CharacterId) is { Session: var owner, Area: var area } && owner == session
             ? area : (TownAreaKey?)null;
-        return AdventurerTrainingRuleService.AuthorizeVacationSelection(selection, standing);
+        return route.AuthorizeTownSelection(standing, selection);
     }
 
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
@@ -58,12 +62,11 @@ public sealed class DungeonEntryRoutingDomainService(
         : BattleshipGraciaRuleService.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
-        : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)
         : entry.DungeonId == GothicPartyRuleService.DungeonId ? gothicParty.EnterAsync(entry, ct)
         : kronos.Supports(entry.DungeonId) ? kronos.EnterAsync(entry, ct)
         : entry.DungeonId == YundyRun.DungeonId ? yundyRun.EnterAsync(entry, ct)
         : entry.DungeonId == ITerraRaceDomainService.DungeonId ? terraRace.EnterAsync(entry, ct)
-        : entry.DungeonId == IAdventurerTrainingDomainService.VacationDungeon ? training.EnterVacationAsync(entry, ct)
+        : routes.TryGetValue(entry.DungeonId, out var route) ? route.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)
@@ -88,4 +91,14 @@ public sealed class DungeonEntryRoutingDomainService(
             DungeonEntryKind.ManualHell => hell.EnterManualAsync(entry, ct),
             DungeonEntryKind.RandomHell => hell.EnterRandomAsync(entry, ct),
         };
+
+    private static FrozenDictionary<int, IDungeonEntryRoute> Index(IEnumerable<IDungeonEntryRoute> routes)
+    {
+        var byDungeon = new Dictionary<int, IDungeonEntryRoute>();
+        foreach (var route in routes)
+            if (!byDungeon.TryAdd(route.DungeonId, route))
+                throw new InvalidOperationException(
+                    $"Dungeon {route.DungeonId} has two entry routes: {byDungeon[route.DungeonId].GetType().Name} and {route.GetType().Name}.");
+        return byDungeon.ToFrozenDictionary();
+    }
 }

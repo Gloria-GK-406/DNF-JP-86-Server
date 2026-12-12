@@ -29,7 +29,7 @@ internal static class DungeonDropsRegistration
 {
     internal static IServiceCollection AddDungeonDrops(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddManagedEvent<DropRateEvent>();
+        services.AddDropRate();
 
         services.TryAddSingleton<IObjectDropRuleService, ObjectDropRuleService>();
 

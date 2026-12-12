@@ -1,3 +1,5 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
+using Dfo.Server.Protocol.Game.UseStackable;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -7,6 +9,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.LuckyBalloon;
 
@@ -49,22 +52,6 @@ internal sealed class LuckyBalloonAckEncoder : GameCmdMessageEncoder<LuckyBalloo
             : GameCmdEnvelope.Refuse(0));
 }
 
-internal sealed record LuckyBalloonDartState(int Color, int Remaining) : IGameNotiMessage
-{
-    public ServerMessageType MessageType => ServerMessageType.GameLuckyBalloonDartState;
-}
-
-internal sealed class LuckyBalloonDartStateEncoder : GameNotiMessageEncoder<LuckyBalloonDartState>
-{
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(LuckyBalloonDartState message)
-    {
-        var body = new byte[8];
-        BinaryPrimitives.WriteInt32LittleEndian(body, message.Color);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Remaining);
-        return OnePayload(message, body);
-    }
-}
-
 internal sealed record LuckyBalloonBoardMessage(LuckyBalloonState State) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x049D;
@@ -95,14 +82,7 @@ internal sealed class LuckyBalloonClientParticipant(ILuckyBalloonDomainService b
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
         var state = await balloons.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
         if (state is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new LuckyBalloonBoardMessage(state)])];
+        return [new([new LuckyBalloonBoardMessage(state)])];
     }
 }
 
@@ -123,9 +103,10 @@ internal static class LuckyBalloonSliceRegistration
 {
     internal static IServiceCollection AddLuckyBalloonSlice(this IServiceCollection services)
     {
+        services.AddStackableUseOutcomeFrames<LuckyBalloonBoxFrames>();
+        services.AddQuestClearCouponAction<LuckyBalloonBoxCoupon>();
         services.AddGameCmdMessageDecoder<LuckyBalloonDecoder>(ClientMessageType.GameLuckyBalloonAction);
         services.AddGameCmdMessageEncoder<LuckyBalloonAck, LuckyBalloonAckEncoder>();
-        services.AddGameNotiMessageEncoder<LuckyBalloonDartState, LuckyBalloonDartStateEncoder>();
         services.AddGameNotiMessageEncoder<LuckyBalloonBoardMessage, GameNotiStateSynchronizationEncoder<LuckyBalloonBoardMessage>>();
         services.AddManagedEventClientParticipant<LuckyBalloonClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 60),

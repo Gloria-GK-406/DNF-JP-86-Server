@@ -32,9 +32,9 @@ internal sealed class DiceBoardRuleService
 
     internal int Allowance(long consumed) => 2 + 2 * (int)(Math.Clamp(consumed, 0, FatigueCap) / FatiguePerBonus);
 
-    internal DiceBoardView View(DiceBoardProgress progress, long revision, int allowance) =>
+    internal DiceBoardView View(DiceBoardProgress progress, int allowance) =>
         new(progress.Position, progress.Laps, Math.Max(0, allowance - progress.UsedRolls), progress.BonusSession is not null,
-            FormattableString.Invariant($"{revision}.{progress.GameDay}.{progress.Turn}"), allowance, Tiles);
+            allowance, Tiles);
 
     internal DateTimeOffset MailExpiresAt(DateTimeOffset now) => now.AddDays(7);
 

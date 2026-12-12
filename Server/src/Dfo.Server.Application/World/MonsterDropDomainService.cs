@@ -28,9 +28,11 @@ internal sealed partial class MonsterDropDomainService(
     IIndependentDropRuleService independentDrops,
     GameplayBenefitsQuery<MonsterDropContext> dropBenefits, ICharacterDomainService characters,
     IDimensionDungeonRuleService dimensions,
-    IDropMaterializationRuleService materialization, ILuckyBalloonDomainService luckyBalloon,
+    IDropMaterializationRuleService materialization,
     IEnumerable<IWorldDropContribution> worldDropContributions) : IMonsterDropDomainService
 {
+    private readonly ImmutableArray<IWorldDropContribution> contributions = [..worldDropContributions];
+
     public async ValueTask<IReadOnlyList<RolledDrop>> GenerateGroundAsync(
         int monsterId, MonsterDropContext context, CancellationToken cancellationToken)
     {
@@ -49,9 +51,7 @@ internal sealed partial class MonsterDropDomainService(
                 await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
-        if (context.AllowsActivityMonsterDrops
-            && await luckyBalloon.DrawBoxAsync(context, cancellationToken).ConfigureAwait(false) is { } box)
-            result.Add(box);
+        await ContributeAsync(request, WorldDropPosition.AfterMonsterDrops, result, cancellationToken).ConfigureAwait(false);
         if (!context.DeferIndependentDropsToDeath)
         {
             var bossEquipmentBonus = 0;
@@ -65,15 +65,22 @@ internal sealed partial class MonsterDropDomainService(
             result.AddRange(await IndependentAsync(request, bossEquipmentBonus, cancellationToken).ConfigureAwait(false));
         }
         result.AddRange(Rounds(request, DropDrawEntry.World, multipliers, worldDrops.Draw));
-        if (context.AllowsActivityMonsterDrops)
-            foreach (var contribution in worldDropContributions)
-                result.AddRange(await contribution.DrawAsync(request, cancellationToken).ConfigureAwait(false));
+        await ContributeAsync(request, WorldDropPosition.AfterWorldTable, result, cancellationToken).ConfigureAwait(false);
         result.AddRange(GenerateSpecialMode(request));
         if (includeOrdinaryItems && !context.SharedEquipmentBonuses.IsDefaultOrEmpty)
             result.AddRange(GenerateSharedEquipmentBonuses(request));
         if (dimensions.HasMonsterReward(request))
             result.AddRange(await GenerateDimensionGroundAsync(request, cancellationToken).ConfigureAwait(false));
         return ApplyDimensionEquipmentEligibility(context, result);
+    }
+
+    private async ValueTask ContributeAsync(MonsterDropRequest request, WorldDropPosition position,
+        List<RolledDrop> result, CancellationToken ct)
+    {
+        if (!request.Context.AllowsActivityMonsterDrops) return;
+        foreach (var contribution in contributions)
+            if (contribution.Position == position)
+                result.AddRange(await contribution.DrawAsync(request, ct).ConfigureAwait(false));
     }
 
     private static IReadOnlyList<RolledDrop> ApplyDimensionEquipmentEligibility(

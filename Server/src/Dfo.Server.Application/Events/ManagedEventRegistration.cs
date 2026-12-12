@@ -1,10 +1,15 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using Dfo.Server.Abstractions.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal static class ManagedEventRegistration
+internal static partial class ManagedEventRegistration
 {
+    [GeneratedRegex("^[A-Z][A-Za-z0-9]*$")]
+    private static partial Regex SectionName();
+
     internal static IServiceCollection AddManagedEvent<T>(this IServiceCollection services)
         where T : class, IManagedEventDeclaration
     {
@@ -15,6 +20,7 @@ internal static class ManagedEventRegistration
             throw new InvalidOperationException($"Incomplete managed event declaration: {owner}.");
         if (definition.DefaultNewSeasonDurationDays is { } days && (days <= 0 || !definition.SupportsNewSeason))
             throw new InvalidOperationException($"Invalid new-season enable preset: {owner}.");
+        ValidateSurfaces(typeof(T), definition);
 
         try
         {
@@ -38,6 +44,7 @@ internal static class ManagedEventRegistration
                     $"Duplicate managed event type key '{definition.TypeKey}': IDs {entry.Definition.EventId} and {definition.EventId}.");
 
             ValidateScheduledOrders(entry.Definition, definition);
+            ValidateSharedSurfaces(entry.Definition, definition);
         }
 
         services.AddSingleton(new DeclarationRegistration(definition));
@@ -50,9 +57,9 @@ internal static class ManagedEventRegistration
     {
         if (registered.ScheduledTargets is not { } previous || incoming.ScheduledTargets is not { } current) return;
 
-        RequireUnique("scheduled dungeon", previous.Dungeons?.Order, current.Dungeons?.Order);
+        RequireUnique("scheduled dungeon", previous.DungeonOrder, current.DungeonOrder);
         RequireUnique("scheduled activity", previous.Activities?.Order, current.Activities?.Order);
-        RequireUnique("scheduled quest", previous.Quests?.Order, current.Quests?.Order);
+        RequireUnique("scheduled quest", previous.QuestOrder, current.QuestOrder);
 
         void RequireUnique(string frameKind, int? previousOrder, int? currentOrder)
         {
@@ -61,6 +68,100 @@ internal static class ManagedEventRegistration
                     $"Duplicate managed event {frameKind} order {order}: '{registered.TypeKey}' and '{incoming.TypeKey}'.");
         }
     }
+
+    private static void ValidateSurfaces(Type declarationType, ManagedEventDefinition definition)
+    {
+        var key = definition.TypeKey;
+        var calendarIds = new HashSet<int>();
+        foreach (var row in definition.Calendar)
+        {
+            var id = row.ClientEventId ?? definition.EventId;
+            if (id is <= 0 or > ushort.MaxValue || !calendarIds.Add(id))
+                throw new InvalidOperationException($"Invalid or repeated calendar identity {id} in managed event '{key}'.");
+            if (row.ClientSettings.Length > 12)
+                throw new InvalidOperationException($"Calendar row {id} of '{key}' has more than twelve client settings.");
+            if (!row.HasDetail && (row.LinkKey.Length != 0 || !row.ClientSettings.IsEmpty))
+                throw new InvalidOperationException($"Calendar marker {id} of '{key}' cannot carry a link or client settings.");
+        }
+
+        var placements = new HashSet<(byte, byte, int)>();
+        foreach (var npc in definition.TownNpcs)
+            if (!placements.Add(NpcKey(npc)))
+                throw new InvalidOperationException($"Repeated town NPC {npc.Placement.Position.NpcId} in managed event '{key}'.");
+        var placesNpcs = !definition.TownNpcs.IsEmpty || typeof(IManagedEventDynamicSurface).IsAssignableFrom(declarationType);
+        if ((definition.TownNpcsAwaitConfiguration || !definition.TownNpcsOpenWith.IsEmpty) && !placesNpcs)
+            throw new InvalidOperationException($"Managed event '{key}' qualifies town NPCs but places none.");
+        if (definition.TownNpcsOpenWith.Any(id => id <= 0 || id == definition.EventId)
+            || definition.TownNpcsOpenWith.Distinct().Count() != definition.TownNpcsOpenWith.Length)
+            throw new InvalidOperationException($"Invalid or repeated linked event for the town NPCs of '{key}'.");
+
+        if (definition.ControlledContent is { } content)
+        {
+            RequireContent("dungeon", content.Dungeons);
+            RequireContent("quest", content.Quests);
+            RequireContent("town", content.Towns);
+        }
+        if (definition.ScheduledTargets?.DungeonOrder is not null && definition.ControlledContent?.Dungeons is not { IsEmpty: false })
+            throw new InvalidOperationException($"Managed event '{key}' schedules dungeon rows but controls no dungeon.");
+        if (definition.ScheduledTargets?.QuestOrder is not null && definition.ControlledContent?.Quests is not { IsEmpty: false })
+            throw new InvalidOperationException($"Managed event '{key}' schedules quest rows but controls no quest.");
+
+        if (definition.Deployment is { } deployment)
+        {
+            if (!SectionName().IsMatch(deployment.Section))
+                throw new InvalidOperationException($"Deployment section '{deployment.Section}' of '{key}' must be a PascalCase name.");
+            if (deployment.SwitchedSurfaces.Distinct().Count() != deployment.SwitchedSurfaces.Length)
+                throw new InvalidOperationException($"Repeated deployment switch in managed event '{key}'.");
+            if (deployment.SwitchedSurfaces.Contains(ManagedEventSurface.TownNpc) && !placesNpcs)
+                throw new InvalidOperationException($"Managed event '{key}' switches town NPCs but places none.");
+        }
+
+        void RequireContent(string kind, ImmutableArray<int> ids)
+        {
+            if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length)
+                throw new InvalidOperationException($"Invalid or repeated controlled {kind} in managed event '{key}'.");
+        }
+    }
+
+    private static void ValidateSharedSurfaces(ManagedEventDefinition registered, ManagedEventDefinition incoming)
+    {
+        // Two open events may send the same marker identity; a detailed row identity has one owner.
+        foreach (var row in incoming.Calendar)
+        {
+            var id = row.ClientEventId ?? incoming.EventId;
+            if (registered.Calendar.FirstOrDefault(other => (other.ClientEventId ?? registered.EventId) == id) is { } clash
+                && (row.HasDetail || clash.HasDetail))
+                throw new InvalidOperationException(
+                    $"Calendar identity {id} is declared by '{registered.TypeKey}' and '{incoming.TypeKey}'.");
+        }
+
+        var placements = registered.TownNpcs.Select(NpcKey).ToHashSet();
+        if (incoming.TownNpcs.FirstOrDefault(npc => placements.Contains(NpcKey(npc))) is { } npcClash)
+            throw new InvalidOperationException(
+                $"Town NPC {npcClash.Placement.Position.NpcId} is placed by '{registered.TypeKey}' and '{incoming.TypeKey}'.");
+
+        if (registered.ControlledContent is { } previous && incoming.ControlledContent is { } current)
+        {
+            RequireDisjoint("dungeon", previous.Dungeons, current.Dungeons);
+            RequireDisjoint("quest", previous.Quests, current.Quests);
+            RequireDisjoint("town", previous.Towns, current.Towns);
+        }
+
+        if (registered.Deployment?.Section is { } section && section == incoming.Deployment?.Section)
+            throw new InvalidOperationException(
+                $"Deployment section '{section}' is used by '{registered.TypeKey}' and '{incoming.TypeKey}'.");
+
+        void RequireDisjoint(string kind, ImmutableArray<int> left,
+            ImmutableArray<int> right)
+        {
+            if (left.Intersect(right).FirstOrDefault() is > 0 and var id)
+                throw new InvalidOperationException(
+                    $"Controlled {kind} {id} belongs to both '{registered.TypeKey}' and '{incoming.TypeKey}'.");
+        }
+    }
+
+    private static (byte, byte, int) NpcKey(ManagedEventTownNpc npc) =>
+        (npc.Placement.TownId, npc.Placement.AreaId, npc.Placement.Position.NpcId);
 
     private sealed record DeclarationRegistration(ManagedEventDefinition Definition);
 }
@@ -73,5 +174,5 @@ internal sealed class RegisteredManagedEvent(Type declarationType, ManagedEventD
     public IManagedEventActivationCheck? Activation { get; } = behavior as IManagedEventActivationCheck;
     public IManagedEventConfigurationConstraint? ConfigurationConstraint { get; } = behavior as IManagedEventConfigurationConstraint;
     public IManagedEventSeasonReset? SeasonReset { get; } = behavior as IManagedEventSeasonReset;
-    public IManagedEventInfoContribution? Information { get; } = behavior as IManagedEventInfoContribution;
+    public IManagedEventDynamicSurface? DynamicSurface { get; } = behavior as IManagedEventDynamicSurface;
 }

@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Scheduling;
@@ -14,24 +15,32 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class CardGameEvent(CardGameRuleService rules)
-    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class CardGameEvent(CardGameRuleService rules, CardGameEntrance entrance)
+    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventDynamicSurface
 {
+    // One native NPC serves both the match and the compound event.
     public static ManagedEventDefinition Definition { get; } = new(2311, "card-game",
-        new(0, "initial", false, "三国英豪卡牌对局", "卡牌对局", "", "", "", null, null), SupportsNewSeason: true);
+        new(0, "initial", false, "三国英豪卡牌对局", "卡牌对局", "", "", "", null, null), SupportsNewSeason: true)
+    {
+        TownNpcsAwaitConfiguration = true,
+        TownNpcsOpenWith = [CardGameCompoundEvent.Definition.EventId],
+        Calendar = [new() { HasDetail = false }],
+    };
 
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [Definition.DetailedInfo(config, "") with { HasDetail = false }];
+    public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        ValueTask.FromResult<IReadOnlyList<TownNpcPlacement>>(entrance.Town == townId && entrance.Area == areaId
+            ? [new(townId, areaId, new(entrance.X, entrance.Y) { NpcId = CardGameEntrance.NativeNpcId }, FacesLeft: false)]
+            : []);
 }
 
 internal sealed class CardGameCompoundEvent(CardGameRuleService rules)
-    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution
+    : CardGameEventAvailability(rules), IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2312, "card-game-compound",
-        new(0, "initial", false, "三国英豪卡牌合成", "卡牌合成", "", "", "", null, null), SupportsNewSeason: false);
-
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [Definition.DetailedInfo(config, "") with { HasDetail = false }];
+        new(0, "initial", false, "三国英豪卡牌合成", "卡牌合成", "", "", "", null, null), SupportsNewSeason: false)
+    {
+        Calendar = [new() { HasDetail = false }],
+    };
 }
 
 internal abstract class CardGameEventAvailability(CardGameRuleService rules) : IManagedEventActivationCheck
@@ -53,7 +62,7 @@ internal abstract class CardGameEventAvailability(CardGameRuleService rules) : I
 
 internal static class CardGameRegistration
 {
-    internal static void AddCardGame(this IServiceCollection services, IConfiguration config)
+    internal static IServiceCollection AddCardGame(this IServiceCollection services, IConfiguration config)
     {
         var town = byte.Parse(config["CardGame:Town"] ?? "2", System.Globalization.CultureInfo.InvariantCulture);
         var area = byte.Parse(config["CardGame:Area"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
@@ -69,6 +78,7 @@ internal static class CardGameRegistration
         services.AddScoped<CardGameDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new("card-game.daily-refresh",
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(CardGameDailyRefresh)));
+        return services;
     }
 }
 
@@ -81,7 +91,7 @@ internal sealed class CardGameDailyRefresh(ISelectedSessionSnapshotQuery session
         var online = sessions.Snapshot();
         if (online.Count > 0 && await managed.IsOpenAsync<CardGameEvent>(clock.GetUtcNow(), ct))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(CardGameEvent.Definition.EventId, "day-reset")), ct);
+                new EventsChanged(new EventRefreshReason.EventSignal(CardGameEvent.Definition.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct);
         return ScheduledTaskBusinessResult.Success;
     }
 }

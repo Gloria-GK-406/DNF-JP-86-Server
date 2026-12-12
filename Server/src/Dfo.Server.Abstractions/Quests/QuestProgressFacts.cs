@@ -23,8 +23,12 @@ public sealed record QuestEnemyDefeated(
     int? WorldMapId = null,
     bool? IsRecommendedDungeon = null, DungeonRunId? RunId = null, RoomActorId? Actor = null) : QuestProgressFact;
 
-/// <summary>The active run consumed the registered Growth Support rescue object.</summary>
-public sealed record GrowthSupportCapsuleRescued(DateTimeOffset RunStartedAt) : QuestProgressFact;
+/// <summary>
+/// The active run destroyed an object a dungeon placement rule put into the room at runtime, rather than one the map
+/// declares. Registered quest rules read it; the ordinary quest pipeline does not.
+/// </summary>
+public sealed record QuestPlacedObjectDestroyed(int ObjectCode, int ParticipantCount, DateTimeOffset RunStartedAt)
+    : QuestProgressFact;
 
 /// <summary>The run opened its clear after the boss room was verified empty.</summary>
 public sealed record QuestDungeonCleared(int DungeonId, DungeonDifficulty Difficulty,

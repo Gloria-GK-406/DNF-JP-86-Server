@@ -74,7 +74,6 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFatigueRewardPersistence, Dfo.Server.Persistence.Events.SqliteFatigueRewardPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFarmPersistence, Dfo.Server.Persistence.Events.SqliteFarmPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IBingoNativePersistence, Dfo.Server.Persistence.Events.SqliteBingoNativePersistence>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IBingoPersistence, Dfo.Server.Persistence.Events.SqliteBingoPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ISeriaCommissionPersistence, Dfo.Server.Persistence.Events.SqliteSeriaCommissionPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IManagedEventActivationPersistence, Dfo.Server.Persistence.Events.SqliteManagedEventActivationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.DomainEvents.IDomainEventPersistence,

@@ -8,7 +8,6 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Scheduling;
-using Dfo.Server.Application.World;
 using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Events;

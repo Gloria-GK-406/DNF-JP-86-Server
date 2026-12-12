@@ -1,7 +1,6 @@
 using Dfo.Pvf;
 using Dfo.Pvf.Schema;
 using Dfo.Pvf.Tokens;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 
 namespace Dfo.Server.Infrastructure.Content;
@@ -54,7 +53,7 @@ internal sealed class PvfTeleportConsumableDefinitionSource(PvfArchiveProvider p
                     var kind = archive.ResolveString(type[0].Value);
                     if (kind == "[teleport potion]" && type is [_, { Kind: PvfTokenKind.Int32, Value: 0 }])
                         found = new(ReadTowns(document, path));
-                    else if (itemId == PhantomAnvilClient.TeleportItemId && kind == "[npc teleport potion]" && type is
+                    else if (kind == "[npc teleport potion]" && type is
                         [_, { Kind: PvfTokenKind.Int32, Value: var npc }, { Kind: PvfTokenKind.Int32, Value: 0 },
                             { Kind: PvfTokenKind.Int32, Value: 0 }, { Kind: PvfTokenKind.Int32, Value: 0 }] && npc > 0)
                     {

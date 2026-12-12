@@ -67,12 +67,13 @@ public sealed class ReplayStateProjectionTests
     [InlineData(Dfo.Server.Data.Events.JoustPhase.Result)]
     public void Joust_replay_refreshes_details_without_reannouncing_the_phase_or_winner(Dfo.Server.Data.Events.JoustPhase phase)
     {
-        var state = State(ReplayProjectionNeeds.Joust) with
+        var state = State(ReplayProjectionNeeds.ManagedEventStates) with
         {
-            Joust = new(true, DateTimeOffset.UnixEpoch, phase,
-                "round", null, null, null, [], [1,2,3,4,1,3,1], 0, 1000, 17),
+            EventStates = [new Dfo.Server.Abstractions.Events.JoustReplayState(new(true, DateTimeOffset.UnixEpoch, phase,
+                "round", null, null, null, [], [1,2,3,4,1,3,1], 0, 1000, 17))],
         };
-        var messages = ReplayStateProjectionDelivery.Create(state);
+        var messages = ReplayStateProjectionDelivery.Create(state,
+            new Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventReplayFrames([new Dfo.Server.Protocol.Game.Joust.JoustReplayFrames()]));
         Assert.DoesNotContain(messages, m => m is Dfo.Server.Protocol.Game.Joust.JoustStateMessage or Dfo.Server.Protocol.Game.Joust.JoustResultsMessage);
         Assert.Collection(messages,
             m => Assert.IsType<Dfo.Server.Protocol.Game.Joust.JoustBetsMessage>(m),

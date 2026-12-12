@@ -12,6 +12,7 @@ internal static class WeeklyAttendanceRegistration
         services.TryAddSingleton<IWeeklyAttendanceRuleService, WeeklyAttendanceRuleService>();
         services.TryAddSingleton<IWeeklyAttendanceDomainService, WeeklyAttendanceDomainService>();
         services.TryAddSingleton<IGmWeeklyAttendanceDomainService, GmWeeklyAttendanceDomainService>();
+        services.AddManagedEventClearProgress<WeeklyAttendanceEvent, WeeklyAttendanceClearSubscriber>();
         return services;
     }
 }

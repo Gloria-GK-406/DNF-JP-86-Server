@@ -100,7 +100,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
-        services.AddEvents();
+        services.AddEvents(configuration);
         Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
         services.AddHotTime();
         services.AddJoust();
@@ -108,7 +108,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddWeeklyAttendance();
         services.AddFishing(configuration);
         services.AddRecommendedClear(configuration);
-        PairPuzzleEvent.Register(services);
+        services.AddPairPuzzle();
         services.AddDiceBoard();
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);
@@ -116,11 +116,9 @@ public sealed class ApplicationModule : IServerModule
         services.AddHugePumpkin(configuration);
         services.AddPhantomAnvil(configuration);
         services.AddGrowthSupport(configuration);
-        PhoenixWeaponEvent.Register(services);
-        GrowthEquipmentEvent.Register(services);
-        services.TryAddSingleton<SnorkelingRuleService>();
-        services.AddManagedEvent<SnorkelingEvent>();
-        services.TryAddSingleton<ISnorkelingDomainService, SnorkelingDomainService>();
+        services.AddPhoenixWeapon();
+        services.AddGrowthEquipment();
+        services.AddSnorkeling();
         services.AddGuessNumber();
         services.AddMahjong();
         services.AddJewelryBattle(configuration);
@@ -131,7 +129,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddPcRoomTimePoint();
         services.AddFatigueReward();
         services.AddFarm();
-        services.AddBingo(configuration);
+        services.AddBingo();
         services.AddSeriaCommission();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
@@ -191,7 +189,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddActivities();
         services.TryAddSingleton<AntonRaidRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            Dfo.Server.Abstractions.Events.IEventInfoEntryDomainService, AntonRaidEventInfoDomainService>());
+            Dfo.Server.Abstractions.Events.ITrunkEventInfoDomainService, AntonRaidEventInfoDomainService>());
         services.TryAddSingleton<AntonRaidRewardRuleService>();
         services.TryAddSingleton<AntonRaidDomainService>();
         services.TryAddSingleton<IAntonRaidDomainService>(provider => provider.GetRequiredService<AntonRaidDomainService>());

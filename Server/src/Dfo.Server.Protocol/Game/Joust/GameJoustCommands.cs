@@ -98,7 +98,7 @@ public sealed class GameJoustBetCommandHandler(ISelectedSessionDomainService ses
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(selectedSessions.Snapshot()), new JoustDetailsChanged(bet.State.ServerTime), ct).ConfigureAwait(false);
             var snapshot = await units.WriteAsync(execution, new("ReadReplayState", [selected.Recipient]),
-                (_, token) => replay.ReadAsync(session, new(ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.Joust,
+                (_, token) => replay.ReadAsync(session, new(ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ManagedEventStates,
                     bet.Debits.Select(debit => debit.Slot).ToImmutableArray()), message.Metadata, token), ct).ConfigureAwait(false);
             await replaySink.ProjectAsync(dispatch.Connection, session, message.Metadata, snapshot, null, ct).ConfigureAwait(false);
         }

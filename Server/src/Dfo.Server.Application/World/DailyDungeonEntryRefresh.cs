@@ -18,7 +18,7 @@ internal sealed class DailyDungeonEntryRefresh<TEvent>(ISelectedSessionSnapshotQ
         var online = sessions.Snapshot();
         if (online.Count > 0 && await events.IsOpenAsync<TEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(TEvent.Definition.EventId, "day-reset")), ct)
+                new EventsChanged(new EventRefreshReason.EventSignal(TEvent.Definition.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct)
                 .ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
     }

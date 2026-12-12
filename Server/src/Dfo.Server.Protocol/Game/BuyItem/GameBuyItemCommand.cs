@@ -32,14 +32,14 @@ public sealed record BuyItemOutcome(NpcShopPurchaseResult Purchase, QuestProgres
 public sealed class GameBuyItemCommandHandler(ISelectedSessionDomainService sessions,
     IOnlineUserQueryDomainService onlineUsers, IMarriageQueryDomainService marriage,
     INpcShopDomainService shops, IMarriageHousingDomainService housing, IQuestProgressDomainService quests,
-    ISnorkelingDomainService snorkeling, TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox,
+    TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox,
     ICommandProjections projections, ILogger<GameBuyItemCommandHandler> logger)
     : ICommandHandler<GameBuyItemCommand, BuyItemOutcome>
 {
     public async ValueTask<BuyItemOutcome> HandleAsync(CommandExecutionContext context, GameBuyItemCommand command, CancellationToken ct)
     {
         var message = command.Input;
-        if (GameRequestFreshness.IsStale(message.Metadata) && snorkeling.IsShopNpc(message.NpcId))
+        if (GameRequestFreshness.IsStale(message.Metadata) && shops.RefusesStaleRequests(message.NpcId))
             return BuyItemOutcome.Refused(NpcShopRejection.ShopUnavailable);
         var request = context.Request ?? throw new InvalidOperationException("Buy requires its explicit request.");
         var session = sessions.FindByConnection(command.Dispatch.Connection.ConnectionId);

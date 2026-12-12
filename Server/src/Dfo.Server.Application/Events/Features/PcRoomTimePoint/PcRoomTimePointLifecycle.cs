@@ -55,20 +55,3 @@ internal sealed class PcRoomTimePointTick(ISelectedSessionSnapshotQuery online, 
         return ScheduledTaskBusinessResult.Success;
     }
 }
-
-internal static class PcRoomTimePointRegistration
-{
-    internal static void AddPcRoomTimePoint(this IServiceCollection services)
-    {
-        services.AddManagedEvent<PcRoomTimePointEvent>();
-        services.TryAddSingleton<PcRoomTimePointRuleService>();
-        services.TryAddSingleton<IPcRoomTimePointEligibility>(sp => sp.GetRequiredService<PcRoomTimePointRuleService>());
-        services.TryAddSingleton<PcRoomTimePointDomainService>();
-        services.TryAddSingleton<IPcRoomTimePointDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());
-        services.AddSingleton<IEventInfoEntryDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());
-        services.AddSessionDepartureParticipant<PcRoomTimePointDeparture>();
-        services.AddScoped<PcRoomTimePointTick>();
-        services.AddScheduledTask(new(PcRoomTimePointTick.TaskId, new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(PcRoomTimePointTick))
-        { MissedRun = ScheduledTaskMissedRunPolicy.RunOnce });
-    }
-}

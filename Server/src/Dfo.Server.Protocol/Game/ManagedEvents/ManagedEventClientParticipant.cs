@@ -12,6 +12,10 @@ internal enum ManagedEventClientMoment
     TownAreaEntering,
     TownAreaArrival,
     CarriedItemsChanged,
+    /// <summary>A fatigue frame was just projected: on a room move, a fatigue refresh or dungeon entry.</summary>
+    FatigueProjected,
+    /// <summary>A selection entered the world and its town frames were sent; only when the trailing frames are sent.</summary>
+    Published,
 }
 
 internal enum ManagedEventClientAnchor
@@ -28,6 +32,8 @@ internal enum ManagedEventClientAnchor
     BeforeTownAreaArrival,
     AfterTownAreaArrival,
     AfterCarriedItemsChanged,
+    AfterFatigue,
+    PublishedAfterTown,
 }
 
 internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAnchor Anchor, int Order)
@@ -43,6 +49,8 @@ internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAn
         ManagedEventClientAnchor.BeforeTownAreaArrival => ManagedEventClientMoment.TownAreaEntering,
         ManagedEventClientAnchor.AfterTownAreaArrival => ManagedEventClientMoment.TownAreaArrival,
         ManagedEventClientAnchor.AfterCarriedItemsChanged => ManagedEventClientMoment.CarriedItemsChanged,
+        ManagedEventClientAnchor.AfterFatigue => ManagedEventClientMoment.FatigueProjected,
+        ManagedEventClientAnchor.PublishedAfterTown => ManagedEventClientMoment.Published,
         _ => throw new ArgumentOutOfRangeException(nameof(Anchor)),
     };
 }
@@ -66,10 +74,24 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
 
     internal sealed record CarriedItemsChanged(SelectedSessionIdentity Session, DateTimeOffset At, IReadOnlyList<int> ItemIds)
         : ManagedEventClientContext(Session, At, ManagedEventClientMoment.CarriedItemsChanged);
+
+    internal sealed record FatigueProjected(SelectedSessionIdentity Session, DateTimeOffset At)
+        : ManagedEventClientContext(Session, At, ManagedEventClientMoment.FatigueProjected);
+
+    /// <param name="At">The selection's <c>PreparedAt</c>.</param>
+    internal sealed record Published(SelectedSessionIdentity Session, DateTimeOffset At)
+        : ManagedEventClientContext(Session, At, ManagedEventClientMoment.Published);
 }
 
-internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,
-    IReadOnlyList<IGameServerMessage> Frames);
+/// <param name="Anchor">
+/// Null places the frames at the one anchor the participant declared for the current moment, so a participant
+/// with one anchor per moment does not restate its registration.
+/// </param>
+internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor? Anchor,
+    IReadOnlyList<IGameServerMessage> Frames)
+{
+    public ManagedEventClientContribution(IReadOnlyList<IGameServerMessage> frames) : this(null, frames) { }
+}
 
 /// <summary>Runs once per declared moment and returns frames for its registered anchors.</summary>
 internal interface IManagedEventClientParticipant

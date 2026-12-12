@@ -33,8 +33,7 @@ public interface IGrowthEquipmentDomainService
     ValueTask RecordLoginAsync(AccountId account, CharacterId character, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> RecordLevelGainAsync(AccountId account, CharacterId character, int levels, DateTimeOffset now,
         CancellationToken ct);
-    ValueTask<bool> RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset now, CancellationToken ct);
+    ValueTask<bool> RecordClearAsync(DungeonClearSettled clear, CancellationToken ct);
 }
 
 public interface IGrowthEquipmentPersistence

@@ -1,11 +1,10 @@
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record FishingTownNpcOptions(bool Enabled);
-
-internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, FishingTownNpcOptions options, FishingRuleService rules)
+internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns)
 {
     internal const int VisibilityEventId = 2155;
     internal const byte TownId = 2;
@@ -14,11 +13,9 @@ internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, Fis
     internal const int MerchantNpcId = 20204;
     internal const int MerchantShopId = 101215;
 
-    internal bool Enabled => options.Enabled;
-
     internal async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadPlacementsAsync(byte townId, byte areaId, CancellationToken ct)
     {
-        if (!Enabled || (townId, areaId) != (TownId, AreaId)
+        if ((townId, areaId) != (TownId, AreaId)
             || (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { } area)
             return [];
 
@@ -31,7 +28,7 @@ internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, Fis
         List<TownNpcPlacement> placements = [];
         if (!staticNpcs.Contains(PondNpcId))
             placements.Add(new(townId, areaId, new(2050, 240) { NpcId = PondNpcId }, FacesLeft: false));
-        if (rules.Native && !staticNpcs.Contains(MerchantNpcId))
+        if (!staticNpcs.Contains(MerchantNpcId))
             placements.Add(new(townId, areaId, new(1940, 240) { NpcId = MerchantNpcId }, FacesLeft: false));
         return placements;
     }

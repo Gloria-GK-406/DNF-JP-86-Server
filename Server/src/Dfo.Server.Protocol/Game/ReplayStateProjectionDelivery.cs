@@ -13,6 +13,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Fatigue;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
@@ -22,7 +23,8 @@ namespace Dfo.Server.Protocol.Game;
 internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety, IGameCommandOutbox outbox,
     Dfo.Server.Abstractions.Quests.IMirrorAradQuestDomainService mirrorQuests,
     IOnlineCharacterRuntimeDomainService online, ITownAreaDomainService towns,
-    ISelectedCharacterCurrentViewDomainService currentViews, TownAreaProjectionDelivery townDelivery) : IReplayStateProjectionSink
+    ISelectedCharacterCurrentViewDomainService currentViews, TownAreaProjectionDelivery townDelivery,
+    ManagedEventReplayFrames eventFrames) : IReplayStateProjectionSink
 {
     public async ValueTask ProjectAsync(NetworkConnectionContext originalConnection, SelectedSessionIdentity session,
         GameMessageMetadata? metadata, ReplayStateSnapshot snapshot, Dfo.Server.Abstractions.Networking.ICommandRegistrationAttempt? attempt, CancellationToken ct)
@@ -40,7 +42,7 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
                 new Dfo.Server.Abstractions.Quests.CarriedQuest(checked((short)x.Slot), x.QuestId, x.TriggerValue)).ToArray()), ct).ConfigureAwait(false);
             snapshot = snapshot with { Quests = quests with { Carried = merged.Quests.Select(x => new CharacterQuestProgressState(x.Slot, x.QuestId, x.TriggerValue)).ToImmutableArray() } };
         }
-        var messages = Create(snapshot);
+        var messages = Create(snapshot, eventFrames);
         safety.DemandCurrent(recipient);
         if (attempt is null) await outbox.RegisterBatchAsync(originalConnection, messages, ct).ConfigureAwait(false);
         else await outbox.RegisterBatchAsync(originalConnection, messages, attempt, ct).ConfigureAwait(false);
@@ -63,7 +65,7 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
         }
     }
 
-    internal static ImmutableArray<IGameServerMessage> Create(ReplayStateSnapshot state)
+    internal static ImmutableArray<IGameServerMessage> Create(ReplayStateSnapshot state, ManagedEventReplayFrames? eventFrames = null)
     {
         state.Request.Validate();
         var needs = state.Request.Needs;
@@ -165,8 +167,9 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
             var equipment = inventory.Containers.Single(x => x.ContainerType == InventoryContainerType.Equipment).Items;
             messages.AddRange(CharacterUserStateProjection.Compose(appearance.Character(), appearance.Public(), skills, equipment, pets, state.At));
         }
-        if (needs.HasFlag(ReplayProjectionNeeds.Joust))
-            messages.AddRange(Dfo.Server.Protocol.Game.Joust.JoustPayloadCodec.Snapshot(state.Joust ?? throw Missing("Joust")));
+        if (needs.HasFlag(ReplayProjectionNeeds.ManagedEventStates))
+            foreach (var eventState in state.EventStates)
+                messages.AddRange((eventFrames ?? ManagedEventReplayFrames.None).Compose(eventState));
         if (needs.HasFlag(ReplayProjectionNeeds.EpicBook))
             messages.Add(new EpicBookStateMessage(0, state.EpicPieces.IsDefault ? throw Missing("Epic book") : state.EpicPieces));
         if (needs.HasFlag(ReplayProjectionNeeds.StoryBook))

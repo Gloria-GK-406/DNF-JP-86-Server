@@ -16,8 +16,6 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
     IOnlineCharacterRuntimeDomainService characters, IOpeningInventoryDomainService inventory,
     IItemDeliveryDomainService delivery) : ISnorkelingDomainService
 {
-    public bool IsShopNpc(int npcId) => SnorkelingRuleService.IsShopNpc(npcId);
-
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId,
         DateTimeOffset now, CancellationToken ct) =>
         !SnorkelingRuleService.IsShopNpc(npcId)
@@ -62,18 +60,19 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         return new(SnorkelingRuleService.Snapshot(next), caught);
     }
 
-    public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask<bool> RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct)
     {
         if (run == Guid.Empty || await OpenSeasonAsync(now, ct).ConfigureAwait(false) is null
-            || !await rules.RecommendedAsync(dungeonId, level, ct).ConfigureAwait(false)) return;
+            || !await rules.RecommendedAsync(dungeonId, level, ct).ConfigureAwait(false)) return false;
         await configuration.AcquireWriteAsync(ct).ConfigureAwait(false);
-        if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return;
+        if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return false;
         var current = await ReadDayAsync(account, season.SeasonId, now, ct).ConfigureAwait(false);
         if (SnorkelingRuleService.AdvanceRecommendedClear(current) is not { } next
             || !await configuration.TryRecordConsumedRunAsync(SnorkelingEvent.Definition.EventId, season.SeasonId, account, run, ct)
-                .ConfigureAwait(false)) return;
+                .ConfigureAwait(false)) return false;
         await progress.SaveAsync(account, season.SeasonId, next, ct)
             .ConfigureAwait(false);
+        return true;
     }
 
     public async ValueTask<OpeningInventoryReceipt> UseTicketAsync(SelectedSessionIdentity session, BusinessSlot slot,

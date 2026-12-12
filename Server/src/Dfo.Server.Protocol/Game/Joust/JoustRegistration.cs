@@ -17,6 +17,7 @@ internal static class JoustRegistration
     internal static IServiceCollection AddJoustSlice(this IServiceCollection services)
     {
         services.AddManagedEventClientParticipant<JoustClientParticipant>(new(ManagedEventClientAnchor.EntryAfterSchedules, 10), new(ManagedEventClientAnchor.RefreshAfterSchedules, 10));
+        services.AddManagedEventReplayFrames<JoustReplayFrames>();
 
         services.RegisterProtocolMessageHandler<JoustQueryHandler, JoustQueryRequest, GameJoustQueryCommand>(ClientMessageType.GameJoustInfo);
         services.AddProtocolCommandHandler<GameJoustQueryCommand, bool, GameJoustQueryCommandHandler>(

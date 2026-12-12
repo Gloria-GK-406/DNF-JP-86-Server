@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -100,15 +101,7 @@ internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : 
             or ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
         var stage = await beanstalk.ReadStageAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false);
         if (stage is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.TownAreaEntering or ManagedEventClientMoment.TownAreaArrival
-                or ManagedEventClientMoment.CarriedItemsChanged => throw new InvalidOperationException(),
-        };
-        return [new(anchor, [new BeanstalkStageMessage(stage.Value)])];
+        return [new([new BeanstalkStageMessage(stage.Value)])];
     }
 }
 
@@ -116,8 +109,10 @@ internal static class BeanstalkRegistration
 {
     internal static void AddBeanstalkSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<BeanstalkCoupon>();
         services.AddGameCmdMessageDecoder<FeedBeanstalkDecoder>(ClientMessageType.GameFeedBeanstalk);
         services.AddGameCmdMessageEncoder<FeedBeanstalkResponse, FeedBeanstalkEncoder>();
+        services.AddGameNotiMessageEncoder<BeanstalkStageMessage, GameNotiStateSynchronizationEncoder<BeanstalkStageMessage>>();
         services.AddManagedEventClientParticipant<BeanstalkParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 23), new(ManagedEventClientAnchor.RefreshAfterInformation, 23),
             new(ManagedEventClientAnchor.AfterTownReturn, 23));

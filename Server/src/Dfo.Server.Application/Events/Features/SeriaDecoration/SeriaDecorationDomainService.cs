@@ -30,14 +30,6 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
         return (await ProgressAsync(character, configuration, ct).ConfigureAwait(false)).Stage;
     }
 
-    public async ValueTask<SeriaDecorationResult> ViewAsync(SelectedSessionIdentity session, CancellationToken ct)
-    {
-        var scope = await OpenInRoomAsync(session, clock.GetUtcNow(), ct).ConfigureAwait(false);
-        if (scope.Configuration is not { } configuration) return new(scope.Refusal);
-        var progress = await ProgressAsync(session.CharacterId, configuration, ct).ConfigureAwait(false);
-        return rules.View(progress);
-    }
-
     public async ValueTask IssueLoginMaterialAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -56,18 +48,17 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
         await store.SaveAsync(session.CharacterId, configuration.SeasonId, grant.Progress, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot? slot,
-        int? expectedStage, CancellationToken ct)
+    public async ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var scope = await OpenInRoomAsync(session, now, ct).ConfigureAwait(false);
         if (scope.Configuration is not { } configuration) return new(scope.Refusal);
         var progress = await ProgressAsync(session.CharacterId, configuration, ct).ConfigureAwait(false);
-        var (step, refusal) = rules.PlanStep(progress, expectedStage);
+        var (step, refusal) = rules.PlanStep(progress);
         if (step is null) return refusal!;
 
         var deadline = configuration.EndsAt!.Value.ToUnixTimeSeconds();
-        slot ??= await FindMaterialSlotAsync(session.CharacterId, deadline, ct).ConfigureAwait(false);
         if (slot is not { Space: BusinessInventorySpace.Consumable or BusinessInventorySpace.Material or BusinessInventorySpace.QuickSlot } source
             || slots.Find(session.CharacterId, source) is not { } bound
             || !bound.Container.StorageId.TryGetCharacterOwner(out var owner, out _) || owner != session.CharacterId
@@ -99,20 +90,6 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
                 throw new InvalidOperationException("Both decoration completion rewards must be mailed together.");
         }
         return new(SeriaDecorationOutcome.Decorated, step.Stage, debit.Debits.Single());
-    }
-
-    private async ValueTask<BusinessSlot?> FindMaterialSlotAsync(CharacterId character, long deadline, CancellationToken ct)
-    {
-        if (await rules.MaterialSpaceAsync(ct).ConfigureAwait(false) is not { } materialSpace) return null;
-        foreach (var space in new[] { materialSpace, BusinessInventorySpace.QuickSlot })
-        {
-            var bound = slots.Find(character, new(space, 0));
-            if (bound is null) continue;
-            var items = await bound.Container.GetAllAsync(ct).ConfigureAwait(false);
-            var item = items.FirstOrDefault(item => rules.IsMaterial(item, deadline));
-            if (item is not null) return new(space, item.SlotIndex);
-        }
-        return null;
     }
 
     private async ValueTask<(EventConfiguration? Configuration, SeriaDecorationOutcome Refusal)> OpenInRoomAsync(

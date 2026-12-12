@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game.ManagedEvents;
@@ -24,7 +25,9 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
             var contributions = await registration.Participant.ComposeAsync(context, cancellationToken).ConfigureAwait(false);
             foreach (var contribution in contributions)
             {
-                var anchor = contribution.Anchor;
+                var anchor = contribution.Anchor ?? (placements.Count == 1 ? placements.Keys.Single()
+                    : throw new InvalidOperationException(
+                        $"{registration.Registration.ParticipantType.Name} declared several anchors for {context.Moment} and must name one."));
                 if (!placements.TryGetValue(anchor, out var order))
                     throw new InvalidOperationException($"{registration.Registration.ParticipantType.Name} did not declare {anchor} for {context.Moment}.");
                 if (!frames.TryGetValue(anchor, out var ordered))
@@ -36,6 +39,15 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
         return new ManagedEventClientFrames(frames.ToDictionary(x => x.Key,
             x => x.Value.Values.SelectMany(batch => batch).ToArray()));
     }
+
+    /// <summary>Frames activities place right after a projected fatigue frame; all are notifications.</summary>
+    public async ValueTask<IReadOnlyList<IGameNotiMessage>> AfterFatigueAsync(SelectedSessionIdentity session,
+        DateTimeOffset at, CancellationToken cancellationToken) =>
+        (await ComposeAsync(new ManagedEventClientContext.FatigueProjected(session, at), cancellationToken).ConfigureAwait(false))
+            .At(ManagedEventClientAnchor.AfterFatigue)
+            .Select(frame => frame as IGameNotiMessage
+                ?? throw new InvalidOperationException($"{frame.GetType().Name} cannot follow the fatigue frame."))
+            .ToArray();
 
     public static IReadOnlyList<IGameServerMessage> EventBlock(EventPlayerSnapshot? snapshot,
         IReadOnlyList<IGameServerMessage> afterInformation, IReadOnlyList<IGameServerMessage> afterSchedules) =>

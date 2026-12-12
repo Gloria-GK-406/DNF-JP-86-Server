@@ -19,15 +19,7 @@ internal sealed class CardGameClientParticipant(ICardGameDomainService cardGame)
             : await cardGame.ReadStatusAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         if (status is null) return [];
 
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterSchedules,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshTail,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new CardGameStatusMessage(status)])];
+        return [new([new CardGameStatusMessage(status)])];
     }
 }
 

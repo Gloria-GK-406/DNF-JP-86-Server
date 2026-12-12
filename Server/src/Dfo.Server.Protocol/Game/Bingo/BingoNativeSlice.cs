@@ -1,3 +1,5 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
+using Dfo.Server.Protocol.Game.UseStackable;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -109,7 +111,7 @@ internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks, bool Sho
 
 internal static class BingoNativeFrames
 {
-    internal const string ClaimHint = "数字解密已达成八线。请领取棋盘奖励，也可在附近聊天输入 !bingo claim。";
+    internal const string ClaimHint = "数字解密已达成八线。请领取棋盘奖励。";
 
     internal static IGameServerMessage[] Opened(BingoNativeResult result) =>
         result is { View: { } state, Status: BingoNativeStatus.Ok, Drawn: > 0 }
@@ -170,15 +172,7 @@ internal sealed class BingoNativeClientParticipant(IBingoNativeDomainService gam
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }
             || await game.ViewAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state)
             return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.CarriedItemsChanged => ManagedEventClientAnchor.AfterCarriedItemsChanged,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, BingoNativeFrames.Synchronize(state))];
+        return [new(BingoNativeFrames.Synchronize(state))];
     }
 }
 
@@ -227,6 +221,8 @@ internal static class BingoNativeRegistration
 {
     internal static void AddBingoNativeSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<BingoBoxCoupon>();
+        services.AddStackableUseOutcomeFrames<BingoBoxFrames>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameBingoMark, ClientMessageType.GameBingoQuiz,

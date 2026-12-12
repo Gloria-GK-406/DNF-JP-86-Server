@@ -60,7 +60,7 @@ internal sealed record GrowthEquipmentStateMessage(GrowthEquipmentState? State) 
 internal sealed class GrowthEquipmentLoginParticipant(IGrowthEquipmentDomainService activity, TimeProvider clock)
     : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.GrowthEquipmentLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginRecords;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         activity.RecordLoginAsync(context.Account, context.Character.Identity.CharacterId, clock.GetUtcNow(), ct);
@@ -74,8 +74,9 @@ internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainSer
         var ownLifecycle = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged changed }
             && changed.EventId == GrowthEquipmentEvent.Definition.EventId;
         var ownScore = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal signal }
-            && signal.EventId == GrowthEquipmentEvent.Definition.EventId && signal.Kind == GrowthEquipmentEvent.ScoreRefreshKind;
-        if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle && !ownScore)
+            && signal.EventId == GrowthEquipmentEvent.Definition.EventId
+            && signal.Kind is GrowthEquipmentEvent.ScoreRefreshKind or ManagedEventProgressChanged.DungeonClearKind;
+        if (context is ManagedEventClientContext.Refresh && !ownLifecycle && !ownScore)
             return [];
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
 

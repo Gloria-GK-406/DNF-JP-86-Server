@@ -15,7 +15,6 @@ public interface ISouthernDaleContentSource
 public interface ISouthernDaleRuleService : IOnlineRefilledTicketRule
 {
     bool Supports(int dungeonId);
-    string ActivityLink { get; }
     ValueTask<SouthernDaleDefinition> DefinitionAsync(CancellationToken ct);
 }
 public interface ISouthernDaleDomainStore

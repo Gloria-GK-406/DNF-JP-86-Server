@@ -2,7 +2,11 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Accounts;
 namespace Dfo.Server.Abstractions.Events;
 
-public interface IEventInfoEntryDomainService
+/// <summary>
+/// Calendar rows the trunk sends outside any managed event, such as the Anton raid channel marker. Managed events
+/// declare their rows instead (Document/ManagedEvents.md).
+/// </summary>
+public interface ITrunkEventInfoDomainService
 {
     ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
 }
@@ -13,7 +17,6 @@ public interface IEventManagementDomainService
     /// <summary>Whether the declared managed event is open now; a declaration type that was never registered throws instead of reading as closed.</summary>
     ValueTask<bool> IsOpenAsync<TDeclaration>(DateTimeOffset now, CancellationToken ct)
         where TDeclaration : class, IManagedEventDeclaration;
-    ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<ManagedEventList> ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct);
 }
 public interface IEventPersistence

@@ -12,7 +12,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons, IDailyResetRuleService reset,
+public sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons, IDailyResetRuleService reset,
     ITownDefinitionSource towns)
 {
     private const int EntranceNpcId = 20175;
@@ -41,9 +41,6 @@ internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons,
     internal int BoxItemId => 490002057;
 
     internal bool OwnsBox(int itemId) => itemId == BoxItemId;
-
-    internal ItemReference? SelectCarriedBox(IReadOnlyList<ItemReference>? boxes, DateTimeOffset at) =>
-        boxes?.FirstOrDefault(item => item.BusinessSlot.HasValue && IsUsableBox(item, at));
 
     internal bool IsUsableBox(ItemReference item, DateTimeOffset at) =>
         item.IsPile && item.Count > 0 && !item.Snapshot.Lifetime.IsExpired(at);

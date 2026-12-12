@@ -1,11 +1,10 @@
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class YundyRunShopAccessDomainService(ITownAreaDomainService townAreas,
-    IEventManagementDomainService events, YundyRunTownRuleService rules)
+    IContentGate gate, YundyRunTownRuleService rules)
 {
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now,
         CancellationToken ct)
@@ -15,7 +14,7 @@ internal sealed class YundyRunShopAccessDomainService(ITownAreaDomainService tow
         if (townAreas.Find(session.CharacterId) is not { Area: var area, Session: var owner } || owner != session)
             return false;
 
-        var eventOpen = await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false);
+        var eventOpen = await gate.IsAvailableAsync(GatedContent.Dungeon(YundyRun.DungeonId), now, ct).ConfigureAwait(false);
         return await rules.CanAccessShopAsync(area, eventOpen, ct).ConfigureAwait(false);
     }
 }

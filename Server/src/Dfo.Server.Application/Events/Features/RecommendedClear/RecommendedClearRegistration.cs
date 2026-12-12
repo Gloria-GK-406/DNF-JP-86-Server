@@ -10,7 +10,7 @@ internal static class RecommendedClearRegistration
 {
     internal const string MailSubscriberId = "event.recommended-clear-mail";
 
-    internal static void AddRecommendedClear(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddRecommendedClear(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection("RecommendedClear");
         services.AddSingleton(new RecommendedClearRules(
@@ -21,8 +21,10 @@ internal static class RecommendedClearRegistration
         services.AddSingleton<RecommendedClearRuleService>();
         services.AddSingleton<IRecommendedClearDomainService, RecommendedClearDomainService>();
         services.AddManagedEvent<RecommendedClearEvent>();
+        services.AddManagedEventClearProgress<RecommendedClearEvent, RecommendedClearSubscriber>();
         services.AddDomainEvent<RecommendedClearTierEarned>("event.recommended-clear-tier-earned", 1);
         services.AddDomainSubscriber<RecommendedClearTierEarned, RecommendedClearMailSubscriber>(
             MailSubscriberId, DomainEventDeliveryPolicy.Reliable);
+        return services;
     }
 }

@@ -54,7 +54,11 @@ public sealed record WorldContentSubject(
     public bool SouthernDaleQuestAvailable { get; init; }
     public bool GiantDragonCrystalExchangeAvailable { get; init; }
     public bool RoundTableQuestsOpen { get; init; }
-    public bool GrowthSupportRescueAvailable { get; init; }
+    /// <summary>
+    /// Whether each quest with a registered rule is offered now; such a quest is offered only by this answer,
+    /// whatever the catalog says about its NPC exposure.
+    /// </summary>
+    public IReadOnlyDictionary<int, bool> RegisteredQuestOffers { get; init; } = new Dictionary<int, bool>();
 }
 
 /// <summary>A quest this character may take right now.</summary>

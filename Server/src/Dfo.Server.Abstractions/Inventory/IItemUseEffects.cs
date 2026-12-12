@@ -38,10 +38,14 @@ public sealed record TownDisguiseChange : EffectChange;
 public sealed record PetStomachChange(Dfo.Server.Abstractions.Creatures.CreatureRuntimeChange Change) : EffectChange;
 
 public sealed record ItemUsePlan(ItemUsability Status, IReadOnlyList<DomainEffect> Effects);
+
+/// <summary>What an item's registered owner settled beyond the generic receipt, for its own frames to present.</summary>
+/// <remarks>The trunk carries it without reading it; each owner derives its own record and registers the frames that present it.</remarks>
+public abstract record ItemUseOutcome;
+
 public sealed record ItemUseApplication(ItemUsability Status, int ItemId, int RemainingCount, ApplyEffectsResult? Applied = null)
 {
-    public Dfo.Server.Abstractions.Events.LuckyBalloonBoxOpened? LuckyBalloon { get; init; }
-    public Dfo.Server.Abstractions.Events.BingoNativeResult? BingoNative { get; init; }
+    public ItemUseOutcome? Outcome { get; init; }
     public OpeningInventoryReceipt? OpeningReceipt { get; init; }
     public Dfo.Server.Abstractions.World.ExperienceAward? ExperienceAward { get; init; }
     public CharacterSkillProtocolMirrorState? SkillPoints { get; init; }

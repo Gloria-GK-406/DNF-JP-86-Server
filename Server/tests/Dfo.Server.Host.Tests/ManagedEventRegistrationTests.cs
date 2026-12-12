@@ -91,7 +91,7 @@ public sealed class ManagedEventRegistrationTests
     private sealed class DuplicateDungeonOrder : IManagedEventDeclaration
     {
         public static ManagedEventDefinition Definition { get; } =
-            OrderConflict(new() { Dungeons = new(10, [9999]) });
+            OrderConflict(new() { DungeonOrder = 10 });
     }
 
     private sealed class DuplicateActivityOrder : IManagedEventDeclaration
@@ -103,11 +103,15 @@ public sealed class ManagedEventRegistrationTests
     private sealed class DuplicateQuestOrder : IManagedEventDeclaration
     {
         public static ManagedEventDefinition Definition { get; } =
-            OrderConflict(new() { Quests = new(10, [9999]) });
+            OrderConflict(new() { QuestOrder = 10 });
     }
 
     private static ManagedEventDefinition OrderConflict(ManagedEventScheduledTargets targets) =>
-        new(1_999_999, "fixture-order-conflict", Initial, false) { ScheduledTargets = targets };
+        new(1_999_999, "fixture-order-conflict", Initial, false)
+        {
+            ScheduledTargets = targets,
+            ControlledContent = new() { Dungeons = [9999], Quests = [9999] },
+        };
 
     private sealed class Incomplete : IManagedEventDeclaration
     {

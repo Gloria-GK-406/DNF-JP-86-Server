@@ -111,7 +111,7 @@ public sealed class DungeonVisitDomainServiceTests
         {
             await using var fixture = new LearningFixture(configure: services =>
             {
-                services.AddSingleton(TestRequired.Absent<ILuckyCharacterEventQuery>(
+                services.AddSingleton(TestRequired.Absent<ILuckyCharacterPeriodSource>(
                     (_, _) => ValueTask.FromResult(new LuckyCharacterPeriod(7, [12]))));
                 services.AddSingleton(TestRequired.Absent<ILuckyCharacterBurning>(
                     (_, _) => true));

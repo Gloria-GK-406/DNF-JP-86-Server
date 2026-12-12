@@ -9,15 +9,20 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters,
-      IManagedEventActivationCheck, IManagedEventConfigurationConstraint
+    : IManagedEventDeclaration, IManagedEventParameters,
+      IManagedEventActivationCheck, IManagedEventConfigurationConstraint, IManagedEventDynamicSurface
 {
     internal static TownNpcPlacement Guide { get; } = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);
 
     public static ManagedEventDefinition Definition { get; } = new(2531, "growth-support",
         new(0, "initial", false, "全职业成长支援", "成长支援",
             "本期开始后新建的普通角色可参加。奖励绑定账号首个完成达档结算的角色，通过系统邮件送达。",
-            "", "", null, null), SupportsNewSeason: true);
+            "", "", null, null), SupportsNewSeason: true)
+    {
+        TownNpcs = [new(Guide)],
+        Deployment = new("GrowthSupport") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new()],
+    };
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
         GrowthSupportLevelRewardRuleService.WriteRewards(GrowthSupportLevelRewardRuleService.ReadRewards(submitted));
@@ -25,12 +30,11 @@ internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
     public JsonElement? DescribeParameters(EventConfiguration configuration) =>
         configuration.State ?? configuration.Parameters ?? ConfigureParameters(null);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared)
     {
-        var info = Definition.DetailedInfo(configuration, "");
         var rewards = GrowthSupportLevelRewardRuleService.ReadRewards(configuration.State ?? configuration.Parameters);
         var levels = string.Join("、", rewards.Select(row => row.Level));
-        return [info with { Description = $"{info.Description} 奖励等级：{levels}。" }];
+        return [declared[0] with { Description = $"{declared[0].Description} 奖励等级：{levels}。" }];
     }
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(

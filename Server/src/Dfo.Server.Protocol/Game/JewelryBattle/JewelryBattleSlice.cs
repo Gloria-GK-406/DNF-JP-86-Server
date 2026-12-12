@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -108,6 +109,7 @@ internal static class JewelryBattleProtocolRegistration
 {
     internal static void AddJewelryBattleSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<JewelryFragmentCoupon>();
         services.AddGameCmdMessageDecoder<JewelryBattleStartDecoder>(ClientMessageType.GameJewelryBattleStart);
         services.AddGameCmdMessageDecoder<JewelryBattleCheckDecoder>(ClientMessageType.GameJewelryBattleCheck);
         services.AddGameCmdMessageEncoder<JewelryBattleStartResponse, JewelryBattleStartEncoder>();

@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
@@ -9,12 +8,12 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class EpicRoadAccessDomainService(IEventManagementDomainService activities, TimeProvider clock,
+internal sealed class EpicRoadAccessDomainService(IContentGate gate, TimeProvider clock,
     IDailyResetRuleService daily, IUsageQuotaDomainService quotas, IEventService events,
     ICharacterDomainService characters) : IEpicRoadAccessDomainService
 {
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
-        activities.IsOpenAsync<EpicRoadEvent>(at, ct);
+        gate.IsAvailableAsync(GatedContent.Dungeon(IEpicRoadDomainService.DungeonId), at, ct);
 
     public async ValueTask<bool> TrySpendEntryAsync(AccountId owner, DateTimeOffset at, CancellationToken ct)
     {
@@ -32,7 +31,7 @@ internal sealed class EpicRoadAccessDomainService(IEventManagementDomainService 
 
     public async ValueTask<byte?> RemainingAsync(AccountId owner, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await activities.IsOpenAsync<EpicRoadEvent>(at, ct).ConfigureAwait(false)) return null;
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(IEpicRoadDomainService.DungeonId), at, ct).ConfigureAwait(false)) return null;
         var period = daily.PeriodDay(at);
         var used = await ReadAsync(owner, period, "entries", ct).ConfigureAwait(false);
         var bonus = await ReadAsync(owner, period, "bonus", ct).ConfigureAwait(false);
@@ -41,7 +40,7 @@ internal sealed class EpicRoadAccessDomainService(IEventManagementDomainService 
 
     public async ValueTask<bool> TryAddEntryAsync(AccountId owner, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await activities.IsOpenAsync<EpicRoadEvent>(at, ct).ConfigureAwait(false)) return false;
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(IEpicRoadDomainService.DungeonId), at, ct).ConfigureAwait(false)) return false;
         var period = daily.PeriodDay(at);
         var bonus = await ReadAsync(owner, period, "bonus", ct).ConfigureAwait(false);
         var granted = bonus?.UsedCount ?? 0;
@@ -51,7 +50,7 @@ internal sealed class EpicRoadAccessDomainService(IEventManagementDomainService 
     }
 
     public async ValueTask<bool> CanEnterTownAsync(SelectedSessionIdentity session, CancellationToken ct) =>
-        await activities.IsOpenAsync<EpicRoadEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false)
+        await gate.IsAvailableAsync(GatedContent.Town(IEpicRoadDomainService.TownId), clock.GetUtcNow(), ct).ConfigureAwait(false)
         && await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is { Level: var level }
         && EpicRoadRuleService.MeetsMinimumLevel(level);
 

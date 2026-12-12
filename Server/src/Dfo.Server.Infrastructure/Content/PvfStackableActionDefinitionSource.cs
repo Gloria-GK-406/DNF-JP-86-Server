@@ -108,24 +108,9 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             else
                 unreadable = true;
         }
-        int? guessNumberDigit = null;
-        if (actionName == StackableActionDefinition.GuessNumberAction)
-        {
-            var operands = document.Read(Fields.ActionTypeField);
-            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: >= -1 and <= 9 } digit, { Kind: PvfTokenKind.Int32, Value: 1 }])
-                guessNumberDigit = digit.Value;
-            else
-                unreadable = true;
-        }
-        int? bingoMaximumNumber = null;
-        if (actionName == StackableActionDefinition.BingoAction)
-        {
-            var operands = document.Read(Fields.ActionTypeField);
-            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: > 0 and <= 100 } maximum])
-                bingoMaximumNumber = maximum.Value;
-            else
-                unreadable = true;
-        }
+        var actionTokens = document.Read(Fields.ActionTypeField);
+        int[] actionOperands = actionTokens.Skip(1).All(token => token.Kind == PvfTokenKind.Int32)
+            ? actionTokens.Skip(1).Select(token => token.Value).ToArray() : [];
         var increase = 1;
         var extensionCost = 0;
         if (actionName == GuildDungeonExtensionTicket.Action)
@@ -196,8 +181,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             EntryDungeonId = entryDungeon, EntryIncrease = entryIncrease, ListedQuestClear = listedQuestClear,
             GuildDungeonExtensionCost = extensionCost,
             StoryBookChapter = storyBookChapter,
-            GuessNumberDigit = guessNumberDigit,
-            BingoMaximumNumber = bingoMaximumNumber,
+            ActionOperands = actionOperands,
         };
     }
 

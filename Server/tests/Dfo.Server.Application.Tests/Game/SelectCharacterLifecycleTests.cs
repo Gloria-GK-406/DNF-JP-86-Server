@@ -1179,7 +1179,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 FixtureMethod<ISeriaDecorationDomainService>(nameof(ISeriaDecorationDomainService.IssueLoginMaterialAsync), ValueTask.CompletedTask),
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
-                FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
+                FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanShop), false),
                 // Nobody keeps the selected character, and it keeps nobody, unless a case supplies relations.
                 ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(),
                     (method, args) => method.Name switch
@@ -1254,10 +1254,8 @@ public sealed partial class SelectCharacterLifecycleTests
         public async ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CommandWorkUnit, CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            if (declaration.Name != SessionEntrySlots.SeriaDecorationLogin.UnitName
-                && declaration.Name != SessionEntrySlots.PhoenixStarterMail.UnitName
-                && declaration.Name != SessionEntrySlots.AdventurerTrainingLogin.UnitName
-                && declaration.Name != SessionEntrySlots.FishingLogin.UnitName)
+            if (declaration.Name != SessionEntrySlots.LoginGrants.UnitName
+                && declaration.Name != SessionEntrySlots.LoginMail.UnitName)
                 throw new InvalidOperationException($"Unexpected tolerant selection unit {declaration.Name}.");
             var result = await actual.WriteAsync(context, declaration, action, ct);
             return new CommandWriteResult<T>.Returned(result);

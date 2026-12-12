@@ -7,12 +7,13 @@ namespace Dfo.Server.Application.Events;
 
 internal static class LuckyPickRegistration
 {
-    internal static void AddLuckyPick(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddLuckyPick(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(LuckyPickRuleService.ReadDefaults(configuration.GetSection("LuckyPick")));
         services.AddManagedEvent<LuckyPickEvent>();
+        services.AddManagedEventClearProgress<LuckyPickEvent, LuckyPickClearSubscriber>();
         services.TryAddSingleton<LuckyPickRuleService>();
-        services.TryAddSingleton<LuckyPickTownNpcRuleService>();
         services.TryAddSingleton<ILuckyPickDomainService, LuckyPickDomainService>();
+        return services;
     }
 }

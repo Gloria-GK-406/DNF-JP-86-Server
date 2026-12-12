@@ -20,6 +20,7 @@ internal static class UseStackableRegistration
         services.AddProtocolCommandHandler<Dfo.Server.Protocol.Game.UseStackable.GameSharedEffectCommand, bool, Dfo.Server.Protocol.Game.UseStackable.GameSharedEffectCommandHandler>(
             new[] { CommandRegistrationExit.CommittedReplayCurrentStateBatch },
             new ProtocolCommandMessageBinding(ClientMessageType.GameSharedEffect, typeof(Dfo.Server.Protocol.Game.UseStackable.SharedEffectRequest)));
+        services.AddSingleton<StackableUseOutcomes>();
         services.AddGameCmdMessageDecoder<UseStackableDecoder>(ClientMessageType.GameUseStackable);
         services.AddGameCmdMessageEncoder<UseStackableResponse, UseStackableResponseEncoder>();
         services.AddProtocolCommandHandler<GameUseStackableCommand, ItemUseResult, GameUseStackableCommandHandler>(

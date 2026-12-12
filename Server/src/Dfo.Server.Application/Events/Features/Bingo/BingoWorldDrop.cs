@@ -1,16 +1,15 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoWorldDrop(BingoNativeSettings native, ManagedEventConfigurationDomainService configurations,
+internal sealed class BingoWorldDrop(ManagedEventConfigurationDomainService configurations,
     ICharacterDomainService characters, BingoRuleService rules, TimeProvider clock) : IWorldDropContribution
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> DrawAsync(MonsterDropRequest request, CancellationToken ct)
     {
         var context = request.Context;
-        if (!native.Enabled || !rules.CanDrawBox(context)
+        if (!rules.CanDrawBox(context)
             || configurations.Find(BingoEvent.Definition.EventId) is not { } activity)
             return [];
 

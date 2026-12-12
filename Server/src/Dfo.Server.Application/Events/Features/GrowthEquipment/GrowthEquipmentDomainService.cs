@@ -111,12 +111,10 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
                 : saved.Permanent && GrowthEquipmentRuleService.IsTemporaryWeapon(weapon.ItemId));
     }
 
-    public async ValueTask<bool> RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask<bool> RecordClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (run.RunId.Value == Guid.Empty || !run.ClearOpen
-            || run.Layout is not { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary }
-            || !run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account)
+        var (account, character, level, now) = (clear.Account, clear.Character, clear.SettlementLevel, clear.SettledAt);
+        if (clear is not { IsOrdinaryClear: true, ConsumesFatigue: true, Participated: true }
             || !await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)) return false;
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
@@ -124,10 +122,10 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             || RewardsClaimed(saved)
             || saved.ItemUid is null || saved.Character != character
             || rules.AfterDungeonClear(c, saved, days.PeriodDay(now).DayNumber) is not { } scored
-            || !await rules.RecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
+            || !await rules.RecommendedAsync(clear.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
             || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved.ItemUid, now)
-            || !await configurations.TryRecordConsumedRunAsync(EventId, c.SeasonId, account, run.RunId.Value, ct).ConfigureAwait(false))
+            || !await configurations.TryRecordConsumedRunAsync(EventId, c.SeasonId, account, clear.RunId.Value, ct).ConfigureAwait(false))
             return false;
 
         await progress.UpdateAsync(c.SeasonId, account, scored, ct).ConfigureAwait(false);

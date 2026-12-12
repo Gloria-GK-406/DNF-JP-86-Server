@@ -56,10 +56,12 @@ public sealed record TeleportRequest(GameMessageMetadata Metadata, short SourceS
 {
     public ClientMessageType MessageType => ClientMessageType.GameTeleport;
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.TownLocation;
-    public bool IsSupported => SourceSlot >= 0 && ItemId > 0 && Reserved == 0
-        && (ItemId == PhantomAnvilClient.TeleportItemId
-            ? TownId == PhantomAnvilClient.TownId && AreaId == PhantomAnvilClient.AreaId
-            : AreaId == 0 && X == short.MaxValue && Y == short.MaxValue);
+    public bool IsSupported => SourceSlot >= 0 && ItemId > 0 && Reserved == 0 && (IsGateForm || AreaId != 0);
+
+    /// <summary>A gate potion carries no area and the coordinate sentinel; an NPC potion carries the NPC's town and area.</summary>
+    private bool IsGateForm => AreaId == 0 && X == short.MaxValue && Y == short.MaxValue;
+
+    public TeleportTarget Target => new(TownId, IsGateForm ? null : AreaId);
 }
 internal sealed class TeleportDecoder : IGameMessageDecoder
 {
@@ -151,7 +153,7 @@ internal sealed partial class GameTeleportCommandHandler : ICommandHandler<GameT
         if (execution.Request is not CommandRequestContext.ProtocolEffectSelected selected || session != selected.Recipient.Session)
             throw new InvalidOperationException("Teleport requires its original selected actor.");
         var result = await units.WriteAsync(execution, new("Teleport", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
-            (unit, token) => teleports.UseAsync(session, source, request.ItemId, request.TownId, channel, unit.Footprint, token), ct).ConfigureAwait(false);
+            (unit, token) => teleports.UseAsync(session, source, request.ItemId, request.Target, channel, unit.Footprint, token), ct).ConfigureAwait(false);
         if (result.Receipt is not { } receipt)
         {
             logger.LogWarning("TELEPORT refused character={Character} item={Item} town={Town} reason={Reason}",
@@ -175,7 +177,7 @@ internal sealed partial class GameTeleportCommandHandler : ICommandHandler<GameT
         if (!await TownMovementProjection.TownProjectTransferAsync(sessions, townAreas, projections,
                 new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState),
                 currentViews, housing, outbox, context.Connection.ConnectionId, session, view, previous, ct, closed,
-                activityArrivalAt: receipt.ItemId == PhantomAnvilClient.TeleportItemId ? receipt.At : null).ConfigureAwait(false))
+                activityArrivalAt: receipt.ArrivedAtNpc ? receipt.At : null).ConfigureAwait(false))
             logger.LogWarning("TELEPORT committed but town projection lost its membership character={Character}", session.CharacterId);
         logger.LogInformation("TELEPORT character={Character} item={Item} remaining={Remaining} destination={Town}:{Area} ({X},{Y})",
             session.CharacterId, receipt.ItemId, receipt.Remaining, receipt.Position.TownId, receipt.Position.AreaId,

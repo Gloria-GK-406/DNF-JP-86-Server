@@ -22,14 +22,3 @@ internal sealed class SeriaCommissionEvent(SeriaCommissionRuleService rules)
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(configuration, ct);
 }
-
-internal static class SeriaCommissionRegistration
-{
-    internal static IServiceCollection AddSeriaCommission(this IServiceCollection services)
-    {
-        services.AddManagedEvent<SeriaCommissionEvent>();
-        services.TryAddSingleton<SeriaCommissionRuleService>();
-        services.TryAddSingleton<ISeriaCommissionDomainService, SeriaCommissionDomainService>();
-        return services;
-    }
-}
