@@ -232,7 +232,6 @@ internal static class FishingRegistration
 
     internal static void AddFishingSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<FishingChat>();
         ClientMessageType[] commands = [ClientMessageType.GameFishingPond, ClientMessageType.GameFishingBait];
         services.AddProtocolCommandHandler<FishingCommand, bool, FishingCommandHandler>(
             commands.Select(command => new ProtocolCommandMessageBinding(command, typeof(FishingRequest))).ToArray());

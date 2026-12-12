@@ -43,8 +43,6 @@ public sealed class CommandHandlerArchitectureTests
                 "道具使用结果组帧表：按结果类型把已提交的活动结果交给登记的组帧方，只产出回包之后的帧；不授事务、发件箱或任意调度，不认识具体活动；其后的每个组帧方受同一依赖守卫检查。",
             [typeof(Dfo.Server.Protocol.Game.QuestClearCoupon.QuestClearCouponActions)] =
                 "堆叠动作码分派表：按动作码（共用动作码再按物品）把当前 CMD 的写单元与回包交给登记的动作方，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD；其后的每个动作方受同一依赖守卫检查。",
-            [typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands)] =
-                "区域聊天指令分派表：按首词与固定截获阶段把当前聊天 CMD 交给已登记的指令参与者，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD；其后的每个参与者与 handler 受同一依赖守卫检查。",
             [typeof(Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventClientProjection)] =
                 "托管活动客户端组帧：按登记的时机与锚点向参与者取帧，参与者只读领域事实；不授事务、发件箱或任意调度，不认识具体活动，帧由调用的 CMD 登记。",
             [typeof(TimeProvider)] =
@@ -109,7 +107,7 @@ public sealed class CommandHandlerArchitectureTests
         Assert.NotEmpty(ProductionCommandHandlers());
 
     /// <summary>
-    /// Participants run part of a command inside that command -- a chat command's business action, the frames
+    /// Participants run part of a command inside that command -- a stackable action's business step, the frames
     /// that present an item use outcome -- so the sweep covers them as well as the handlers.
     /// </summary>
     /// <remarks>
@@ -117,7 +115,6 @@ public sealed class CommandHandlerArchitectureTests
     /// table is exempt only because every participant behind it is checked here.
     /// </remarks>
     [Theory]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.UseStackable.IStackableUseOutcomeFrames))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.QuestClearCoupon.IQuestClearCouponAction))]
     public void TheSweepFindsTheCommandParticipants(Type contract)
@@ -133,20 +130,17 @@ public sealed class CommandHandlerArchitectureTests
     public void ProductionCommandHandlers_OnlyTakeDomainShapes() =>
         Assert.Empty(DependencyViolations(ProductionCommandWorkflows()));
 
-    /// <summary>A chat command participant that reaches past the vocabulary is reported like a handler would be.</summary>
+    /// <summary>A participant that reaches past the vocabulary is reported like a handler would be.</summary>
     [Fact]
-    public void AChatCommandParticipantOutsideTheVocabularyIsReported() =>
+    public void AParticipantOutsideTheVocabularyIsReported() =>
         Assert.Equal(
-            ["ForbiddenChatParticipant(ICharacterTable characters)", "ForbiddenChatParticipant(ICommandBus bus)"],
-            DependencyViolations([typeof(ForbiddenChatParticipant)]));
+            ["ForbiddenParticipant(ICharacterTable characters)", "ForbiddenParticipant(ICommandBus bus)"],
+            DependencyViolations([typeof(ForbiddenParticipant)]));
 
-    private sealed class ForbiddenChatParticipant(ICommandBus bus, Dfo.Server.Abstractions.Persistence.ICharacterTable characters,
-        ICommandWorkUnits units) : Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant
+    private sealed class ForbiddenParticipant(ICommandBus bus, Dfo.Server.Abstractions.Persistence.ICharacterTable characters,
+        ICommandWorkUnits units)
     {
-        public string Command => "!forbidden";
-        public Dfo.Server.Protocol.Game.SendChat.ChatCommandStage Stage => Dfo.Server.Protocol.Game.SendChat.ChatCommandStage.AfterChecks;
-        public ValueTask<bool?> HandleAsync(Dfo.Server.Protocol.Game.SendChat.ChatCommandLine line, CancellationToken ct) =>
-            ValueTask.FromResult<bool?>(bus is null || characters is null || units is null);
+        public bool Holds => bus is not null && characters is not null && units is not null;
     }
 
     private static string[] DependencyViolations(IEnumerable<Type> workflows)
@@ -237,13 +231,10 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Application.Transactions.IParticipantTransactionFence))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
     // Participants are reached only through the dispatch table, never taken one by one.
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant))]
-    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant>))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.UseStackable.IStackableUseOutcomeFrames))]
     [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.UseStackable.IStackableUseOutcomeFrames>))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.QuestClearCoupon.IQuestClearCouponAction))]
     [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.QuestClearCoupon.IQuestClearCouponAction>))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.Fishing.FishingChat))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
@@ -251,7 +242,6 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.UseStackable.StackableUseOutcomes))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.QuestClearCoupon.QuestClearCouponActions))]
     [InlineData(typeof(ICharacterDomainService))]
@@ -362,7 +352,6 @@ public sealed class CommandHandlerArchitectureTests
     /// <summary>The contracts whose implementations a command dispatches to through an exempt table.</summary>
     private static readonly Type[] ParticipantContracts =
     [
-        typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant),
         typeof(Dfo.Server.Protocol.Game.UseStackable.IStackableUseOutcomeFrames),
         typeof(Dfo.Server.Protocol.Game.QuestClearCoupon.IQuestClearCouponAction),
     ];

@@ -103,7 +103,6 @@ internal static class HotDealSliceRegistration
 {
     internal static void AddHotDealSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<HotDealChat>();
         const ClientMessageType request = ClientMessageType.GameHotDeal;
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();

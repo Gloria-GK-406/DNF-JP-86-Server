@@ -62,7 +62,6 @@ internal sealed partial class GameSendChatCommandHandler(
     ICommandProjections projections,
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
-    ChatCommands commands,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -70,13 +69,7 @@ internal sealed partial class GameSendChatCommandHandler(
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
 
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
-    {
-        if (ChatWireModes.Route(command.Input.Mode)?.Kind == ChatKind.Area
-            && await commands.HandleAsync(ChatCommandStage.BeforeChecks,
-                new(execution, command.Dispatch, command.Input, null), ct).ConfigureAwait(false) is { } handled)
-            return handled;
-        return await PostAsync(execution, command.Dispatch, command.Input, null, ct).ConfigureAwait(false);
-    }
+        => await PostAsync(execution, command.Dispatch, command.Input, null, ct).ConfigureAwait(false);
 
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameItemLinkChatCommand command, CancellationToken ct)
     {
@@ -112,11 +105,6 @@ internal sealed partial class GameSendChatCommandHandler(
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
-        // Every chat command reads only area lines without item links.
-        if (!isItemLink && route.Kind == ChatKind.Area
-            && await commands.HandleAsync(ChatCommandStage.AfterChecks, new(execution, dispatch, request, speaker), ct)
-                .ConfigureAwait(false) is { } handled)
-            return handled;
         if (route.Kind == ChatKind.PublicUpgrade)
         {
             if (publicUpgrade.Find(speaker) is not { } room || request.Aux != room.Id || !publicUpgrade.IsHere(room.Host)

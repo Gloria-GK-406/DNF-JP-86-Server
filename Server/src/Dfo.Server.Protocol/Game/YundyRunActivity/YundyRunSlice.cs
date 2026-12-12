@@ -65,7 +65,6 @@ internal static class YundyRunRegistration
 {
     internal static void AddYundyRunSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<YundyRunChat>();
         services.AddGameCmdMessageDecoder<YundyRunDecoder>(ClientMessageType.GameYundyRunReport);
         services.AddManagedEventClientParticipant<YundyRunClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 65),

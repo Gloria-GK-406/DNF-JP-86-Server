@@ -107,7 +107,6 @@ internal static class FarmRegistration
 {
     internal static void AddFarmSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<FarmChat>();
         services.AddGameCmdMessageDecoder<FarmDecoder>(ClientMessageType.GameFarmEventAction);
         services.AddGameNotiMessageEncoder<FarmState, GameNotiStateSynchronizationEncoder<FarmState>>();
         services.AddProtocolCommandHandler<GameFarmCommand, bool, GameFarmCommandHandler>(new ProtocolCommandMessageBinding(ClientMessageType.GameFarmEventAction, typeof(FarmRequest)));

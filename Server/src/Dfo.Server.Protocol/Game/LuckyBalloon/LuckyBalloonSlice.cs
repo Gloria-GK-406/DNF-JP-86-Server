@@ -119,7 +119,6 @@ internal static class LuckyBalloonSliceRegistration
 {
     internal static IServiceCollection AddLuckyBalloonSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<LuckyBalloonChat>();
         services.AddStackableUseOutcomeFrames<LuckyBalloonBoxFrames>();
         services.AddQuestClearCouponAction<LuckyBalloonBoxCoupon>();
         services.AddGameCmdMessageDecoder<LuckyBalloonDecoder>(ClientMessageType.GameLuckyBalloonAction);

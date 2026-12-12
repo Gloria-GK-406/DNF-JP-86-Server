@@ -105,7 +105,6 @@ internal static class FatigueRewardRegistration
 {
     internal static void AddFatigueRewardSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<FatigueRewardChat>();
         const ClientMessageType type = ClientMessageType.GameClaimFatigueReward;
         services.AddGameCmdMessageDecoder<ClaimFatigueRewardDecoder>(type);
         services.AddGameCmdMessageEncoder<ClaimFatigueRewardResponse, ClaimFatigueRewardEncoder>();

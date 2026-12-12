@@ -224,7 +224,6 @@ internal static class BingoNativeRegistration
     {
         services.AddQuestClearCouponAction<BingoBoxCoupon>();
         services.AddStackableUseOutcomeFrames<BingoBoxFrames>();
-        services.AddChatCommand<BingoChat>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameBingoMark, ClientMessageType.GameBingoQuiz,

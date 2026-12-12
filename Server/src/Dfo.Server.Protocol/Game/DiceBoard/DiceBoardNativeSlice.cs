@@ -107,10 +107,24 @@ internal sealed class DiceBoardNativeCommandHandler(ISelectedSessionDomainServic
         var type = action == DiceBoardAction.Show ? ServerMessageType.GameDiceBoardInfo : ServerMessageType.GameDiceBoardRoll;
         var reply = new DiceBoardNativeReply(type, result);
         IReadOnlyList<IGameServerMessage> frames = result.Roll is { } roll
-            ? [reply, new GameServerNoticeMessage($"[Dice] {DiceBoardChat.FormatRoll(roll)}", GameServerNoticeModes.ChatLine)]
+            ? [reply, new GameServerNoticeMessage($"[Dice] {FormatRoll(roll)}", GameServerNoticeModes.ChatLine)]
             : [reply];
         await outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct).ConfigureAwait(false);
         return result.Status is DiceBoardStatus.Ready or DiceBoardStatus.Rolled;
+    }
+
+    private static string FormatRoll(DiceBoardRoll roll)
+    {
+        var effect = roll.Tile switch
+        {
+            DiceBoardTile.Gold => " Gold tile.",
+            DiceBoardTile.ExtraRoll => " Extra roll +1.",
+            DiceBoardTile.KakunRequest => " Moved to the flower shop.",
+            _ => "",
+        };
+        var lap = roll.CompletedLap ? " Lap completed." : "";
+        var mail = roll.MailedGold > 0 ? FormattableString.Invariant($" Mailed {roll.MailedGold} gold.") : "";
+        return FormattableString.Invariant($"Rolled {roll.First}+{roll.Second}.{effect}{lap}{mail}");
     }
 }
 
@@ -118,7 +132,6 @@ internal static class DiceBoardNativeRegistration
 {
     internal static void AddDiceBoardSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<DiceBoardChat>();
         ClientMessageType[] types = [ClientMessageType.GameDiceBoardInfo, ClientMessageType.GameDiceBoardRoll,
             ClientMessageType.GameDiceBoardExit];
         services.AddProtocolCommandHandler<DiceBoardNativeCommand, bool, DiceBoardNativeCommandHandler>(
