@@ -29,7 +29,6 @@ public sealed class HotDealWireTests
             ["HotDeal:Offers:0:ItemId"] = "490003227",
             ["HotDeal:Offers:0:Stock"] = "2",
             ["HotDeal:Offers:0:Quantity"] = "1",
-            ["HotDeal:Offers:0:Gold"] = "2000",
             ["HotDeal:Offers:0:Hearts"] = "35",
         };
         await using var server = await CharacterizationHost.StartAsync(new() { Settings = settings }, ct);
@@ -61,7 +60,7 @@ public sealed class HotDealWireTests
         var ct = timeout.Token;
         var start = DateTimeOffset.Parse("2026-12-05T06:00:00+08:00", CultureInfo.InvariantCulture);
         var clock = new SaleClock(start.AddSeconds(-1));
-        var settings = new Dictionary<string, string?> { ["HotDeal:Enabled"] = "true", ["HotDeal:NativePanelEnabled"] = "true" };
+        var settings = new Dictionary<string, string?> { ["HotDeal:Enabled"] = "true" };
         Offer(0, start, 490003227, 2);
         Offer(1, start.AddHours(1), 490003228, 1);
         Offer(2, start.AddDays(1), 2147483647, 1);
@@ -153,7 +152,6 @@ public sealed class HotDealWireTests
             settings[prefix + "ItemId"] = item.ToString(CultureInfo.InvariantCulture);
             settings[prefix + "Stock"] = stock.ToString(CultureInfo.InvariantCulture);
             settings[prefix + "Quantity"] = "1";
-            settings[prefix + "Gold"] = "2000";
             settings[prefix + "Hearts"] = "35";
         }
 
@@ -212,7 +210,7 @@ public sealed class HotDealWireTests
         var ct = timeout.Token;
         var start = DateTimeOffset.Parse("2026-12-05T06:00:00+08:00", CultureInfo.InvariantCulture);
         var clock = new SaleClock(start);
-        var settings = new Dictionary<string, string?> { ["HotDeal:Enabled"] = "true", ["HotDeal:NativePanelEnabled"] = "true" };
+        var settings = new Dictionary<string, string?> { ["HotDeal:Enabled"] = "true" };
         for (var index = 0; index < 2; index++)
         {
             var prefix = $"HotDeal:Offers:{index}:";
@@ -222,7 +220,6 @@ public sealed class HotDealWireTests
             settings[prefix + "ItemId"] = (490003227 + index).ToString(CultureInfo.InvariantCulture);
             settings[prefix + "Stock"] = "2";
             settings[prefix + "Quantity"] = index == 0 ? "1" : "3";
-            settings[prefix + "Gold"] = "2000";
             settings[prefix + "Hearts"] = "35";
         }
         await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock, Settings = settings }, ct);

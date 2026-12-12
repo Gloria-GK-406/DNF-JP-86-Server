@@ -31,8 +31,8 @@ using var config = JsonDocument.Parse(File.ReadAllText(args[1]), new JsonDocumen
     CommentHandling = JsonCommentHandling.Skip,
 });
 var deals = config.RootElement.GetProperty("HotDeal");
-if (!deals.GetProperty("Enabled").GetBoolean() || !deals.GetProperty("NativePanelEnabled").GetBoolean())
-    throw new InvalidDataException("The supplied host configuration must enable Hot Deal and its native panel.");
+if (!deals.GetProperty("Enabled").GetBoolean())
+    throw new InvalidDataException("The supplied host configuration must enable Hot Deal.");
 var offers = deals.GetProperty("Offers").Deserialize<Offer[]>() ?? [];
 Array.Sort(offers, (left, right) => left.StartsAt.CompareTo(right.StartsAt));
 if (offers.Length == 0) throw new InvalidDataException("The supplied configuration contains no offers.");
