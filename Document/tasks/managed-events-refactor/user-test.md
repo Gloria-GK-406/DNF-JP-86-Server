@@ -5,7 +5,7 @@
 
 ## 部署前提
 
-- 分支 `refactor/managed-events`，以推送后的最新提交为准。与 `main` 相比没有表结构变更、没有新增或改名的配置键。PVF 和部署配置沿用主干服务。
+- 分支 `refactor/managed-events`，以推送后的最新提交为准。与 `main` 相比没有表结构变更、没有新增或改名的配置键。PVF 和部署配置沿用主干服务；W12 删除的键（`Bingo:EnableNativeBoard`、`Bingo:EnableTownNpc`、`Fishing:EnableNative`、`Fishing:EnableTownNpc`、`HotDeal:NativePanelEnabled`、`PhantomAnvil:DailyHammers`，以及钓鱼除 `MinimumLevel`、`WaitSeconds` 以外的键）留在配置里也不再读取。
 - 使用当前主干服务实际使用的数据库。切换前停主干服务，用 SQLite backup API 或停服快照备份（连同 WAL），记录原产物、提交、启动参数与恢复方式。两个 Host 不同时写同一个库。
 - 旧领域事件 `quest.daily-challenge-dungeon-settled` 已删除。切换前查未处理投递：
 
