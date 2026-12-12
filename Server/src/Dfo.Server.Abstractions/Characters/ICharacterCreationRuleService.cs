@@ -35,6 +35,12 @@ public interface ICharacterCreationRuleService
     /// <summary>Base capacity before account slot expansions.</summary>
     ushort AccountSlotLimit { get; }
 
+    /// <summary>
+    /// Whether an account already holding <paramref name="extraSlots"/> expansions may take
+    /// <paramref name="count"/> more without passing the game's capacity ceiling.
+    /// </summary>
+    bool CanExpandSlots(int extraSlots, int count);
+
     /// <summary>Whether the game has a job under this identifier.</summary>
     bool IsKnownJob(byte job);
 
