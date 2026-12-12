@@ -293,4 +293,4 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 
 ## 新年礼盒显隐（2026-12-12）
 
-**ClientStatic / ContentStatic**。商城 +0x24 为 100 的商品通过 VA 00B1B74F–00B1B762 查询活动表中的 132。缺少该 ID 时商品不入列，命中后还要满足其他条件。未验证在线刷新或活动详情要求。 [两份镜像与 PVF 复核](../../patterns/data/probes/a21-cerashop-columns-20261113.md)。
+**ClientStatic / ContentStatic**。商城 +0x24 为 100 的商品通过 VA 00B1B74F–00B1B762 查询活动表中的 132。缺少该 ID 时商品不入列，命中后还要满足其他条件。**ClientVerified**。1123 选角时追加无详情 132，三款礼盒均可见；移除并回选后同页均消失。未验证在线刷新。 [两份镜像与 PVF 复核](../../patterns/data/probes/a21-cerashop-columns-20261113.md)。

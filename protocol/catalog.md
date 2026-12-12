@@ -2,7 +2,7 @@
 
 ## 2017 新年礼盒商城显隐（2026-12-12）
 
-**ClientStatic**。商品尾字段 100 要求 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 活动表含 132。独立的 [NOTI 0x0044](game/server-to-client/NOTI-0x0044.md) 购买组历史检查 70151–70153。尚未实机验证或开放购买。[商城列复核](patterns/data/probes/a21-cerashop-columns-20261113.md)
+**ClientStatic**。商品尾字段 100 要求 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 活动表含 132。独立的 [NOTI 0x0044](game/server-to-client/NOTI-0x0044.md) 购买组历史检查 70151–70153。**ClientVerified（显隐）**。选角下发无详情 132 后三款均显示，移除并回选后同页均消失。未验在线刷新与购买历史，仍拒购。[商城列复核](patterns/data/probes/a21-cerashop-columns-20261113.md)
 
 ## 消耗疲劳累计领奖（#523，首版候选）
 
