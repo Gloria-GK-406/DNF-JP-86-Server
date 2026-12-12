@@ -79,7 +79,7 @@ internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) :
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
         CancellationToken ct)
     {
-        if (context is not ManagedEventClientContext.Published || !hotDeals.CanUseNativePanel(context.Session)) return [];
+        if (context is not ManagedEventClientContext.Published || !hotDeals.CanShop(context.Session)) return [];
         return await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false) is { } quote
             ? [new(ManagedEventClientAnchor.PublishedAfterTown, [new HotDealAnnouncement(quote.ItemId, quote.Quantity)])]
             : [];

@@ -74,7 +74,6 @@ internal sealed class FarmRuleService(IFarmContentSource content, IDungeonDefini
                 return (FarmStatus.FeedCollected, current with { TimerSeconds = 0, FeedClaims = current.FeedClaims + 1 }, 0);
             case FarmAction.Expand:
                 if (current.Level >= MaxLevel) return (FarmStatus.MaxLevel, current, 0);
-                if (move.Target != 0 && move.Target != current.Level + 1) return (FarmStatus.NextLevel, current, 0);
                 return (FarmStatus.Expanded, current with { Level = current.Level + 1 }, ExpansionCost(current.Level));
         }
         var capacity = Capacity(current.Level);
@@ -83,10 +82,8 @@ internal sealed class FarmRuleService(IFarmContentSource content, IDungeonDefini
         var plot = current.Plots[index];
         if (move.Action == FarmAction.Plant)
             return plot == 0 ? (FarmStatus.Planted, SetPlot(current, index, 1), 1) : (FarmStatus.Occupied, current, 0);
-        if (move.Action != FarmAction.Tend) return (FarmStatus.Help, current, 0);
         if (plot == 0) return (FarmStatus.Empty, current, 0);
         if (plot >= MaturePlot) return (FarmStatus.Mature, current, 0);
-        if (move.Target != 0 && move.Target != plot) return (FarmStatus.NextStage, current, 0);
         return (FarmStatus.Tended, SetPlot(current, index, (byte)(plot + 1)), 1);
     }
 

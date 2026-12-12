@@ -43,8 +43,8 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         return receipt with
         {
             Message = receipt.MailedCount > 0
-                ? "巨型南瓜：魔法斧子已寄到邮箱。回城后输入 !pumpkin 查看活动。"
-                : "巨型南瓜：获得魔法斧子 ×1。回城后输入 !pumpkin 查看活动。",
+                ? "巨型南瓜：魔法斧子已寄到邮箱。"
+                : "巨型南瓜：获得魔法斧子 ×1。",
         };
     }
 
