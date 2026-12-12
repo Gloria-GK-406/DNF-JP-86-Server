@@ -25,11 +25,16 @@ public sealed class CharacterLifecycleServiceTests
 
     private static (ICharacterRosterDomainService Service, FakeRepository Repository) BuildWith(
         ICharacterStatRuleService stats,
-        params CharacterSummary[] existing)
+        params CharacterSummary[] existing) => BuildWithSlots(stats, 0, existing);
+
+    private static (ICharacterRosterDomainService Service, FakeRepository Repository) BuildWithSlots(
+        ICharacterStatRuleService stats, int extra, CharacterSummary[] existing)
     {
         var repository = new FakeRepository(existing);
         var services = new ServiceCollection();
         services.AddSingleton<ICharacterRepository>(repository);
+        services.AddSingleton(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Persistence.IAccountTable>(
+            (method, _) => method.Name == "ExtraCharacterSlotsAsync" ? ValueTask.FromResult(extra) : null));
         services.AddSingleton(Dfo.Server.Testing.TestRequired.Absent<ICharacterRenameDomainService>());
         services.AddSingleton<IInitializationDomainService>(new CreationInitialization(repository));
         services.AddSingleton(stats);
@@ -153,6 +158,16 @@ public sealed class CharacterLifecycleServiceTests
 
         Assert.Equal(CharacterCreationStatus.Created, result.Status);
         Assert.Equal(0, repository.LastSpec!.SlotIndex);
+    }
+
+    [Fact]
+    public async Task ExpansionAllowsCreationInTheNewSlot()
+    {
+        var full = Enumerable.Range(0, 32).Select(i => Existing((ushort)i, $"Filled{i}")).ToArray();
+        var (service, repository) = BuildWithSlots(new FakeStatSource(), 1, full);
+        var result = await service.CreateCharacterAsync(Account, 0, "Next"u8.ToArray(), default);
+        Assert.Equal(CharacterCreationStatus.Created, result.Status);
+        Assert.Equal(32, repository.LastSpec!.SlotIndex);
     }
 
     [Fact]

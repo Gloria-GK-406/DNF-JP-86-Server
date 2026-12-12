@@ -22,6 +22,71 @@ namespace Dfo.Server.Application.Tests.Inventory;
 /// whose daily limit belongs to NPC shops, and the skill build expansion ticket.</summary>
 public sealed class CeraShopRejectedCategoryTests
 {
+    [SkippableTheory]
+    [InlineData(295516, 3)]
+    [InlineData(455192, 4)]
+    public async Task Inline_avatar_grants_complete_stat_only(int product, byte dangling)
+    {
+        SkipWithoutArchive();
+        using var shop = Rich();
+        var entry = await CartEntryAsync(shop, product);
+        Assert.Equal(CeraShopRejection.InvalidChoice, (await shop.Buy(entry with { Attribute = dangling })).Rejection);
+        Assert.Equal(Funds, shop.Cera);
+        var result = await shop.Buy(entry with { Attribute = (byte)(dangling - 1) });
+        Assert.True(result.Receipt is not null, result.Detail);
+        Assert.Equal(Funds - await PriceAsync(shop, product), shop.Cera);
+    }
+
+    [SkippableTheory]
+    [InlineData(101078, 16)]
+    [InlineData(102494, 80)]
+    public async Task Initial_flag_two_preserves_account_cooldown(int product, int restriction)
+    {
+        SkipWithoutArchive();
+        using var shop = Rich();
+        shop.Host.Sql("UPDATE character_stats SET carried_gold=300000 WHERE character_id=1");
+        var entry = await CartEntryAsync(shop, product);
+        var result = await shop.Buy(entry);
+        Assert.True(result.Receipt is not null, result.Detail);
+        Assert.Equal(shop.Host.Clock.GetUtcNow().AddDays(1).ToUnixTimeSeconds(),
+            shop.Host.Scalar($"SELECT end_time FROM account_purchase_restrictions WHERE account_id=1 AND restriction_id={restriction}"));
+        Assert.Equal(CeraShopRejection.PurchaseRestricted, (await shop.Buy(entry)).Rejection);
+    }
+
+    [SkippableFact]
+    public async Task Slot_ticket_increases_roster_capacity_atomically_up_to_forty()
+    {
+        SkipWithoutArchive();
+        using var shop = Rich();
+        var roster = shop.Host.Services.GetRequiredService<ICharacterRosterDomainService>();
+        var ticket = await CartEntryAsync(shop, 103660);
+        Assert.Equal(32, (await roster.GetAccountRosterAsync(new(1), default)).SlotLimit);
+        Assert.NotNull((await shop.Buy(ticket)).Receipt);
+        Assert.Equal(33, (await roster.GetAccountRosterWithAppearanceAsync(new(1), default)).SlotLimit);
+        Assert.Equal(0, shop.Host.Count(2660239));
+        shop.Host.Sql("UPDATE accounts SET extra_character_slots=7 WHERE account_id=1");
+        Assert.Equal(CeraShopRejection.PurchaseRestricted, (await shop.Buy(ticket, ticket)).Rejection);
+        Assert.NotNull((await shop.Buy(ticket)).Receipt);
+        Assert.Equal(40, (await roster.GetAccountRosterAsync(new(1), default)).SlotLimit);
+        Assert.Equal(CeraShopRejection.PurchaseRestricted, (await shop.Buy(ticket)).Rejection);
+        Assert.Equal(Funds - 5800, shop.Cera);
+    }
+
+    [SkippableFact]
+    public async Task Slot_ticket_refuses_gifts_and_rolls_back_charges_on_storage_failure()
+    {
+        SkipWithoutArchive();
+        using var shop = Rich();
+        var ticket = await CartEntryAsync(shop, 103660);
+        var rules = shop.Host.Services.GetRequiredService<ICeraShopRuleService>();
+        Assert.Equal(CeraShopRejection.UnsupportedProduct, (await rules.QuoteAsync(
+            new(0, 1, 0, [ticket]) { GiftRecipientName = "gift3"u8.ToArray() }, 85, shop.Host.Clock.GetUtcNow(), default)).Rejection);
+        shop.Host.Sql("CREATE TRIGGER fail_slots BEFORE UPDATE OF extra_character_slots ON accounts BEGIN SELECT RAISE(ABORT,'forced'); END;");
+        await Assert.ThrowsAsync<SqliteException>(() => shop.Buy(ticket));
+        Assert.Equal(Funds, shop.Cera);
+        Assert.Equal(0, shop.Host.Scalar("SELECT extra_character_slots FROM accounts WHERE account_id=1"));
+    }
+
     private const int SkillTicket = 100494;
 
     public static TheoryData<int, int[]> ContractPackages => new()

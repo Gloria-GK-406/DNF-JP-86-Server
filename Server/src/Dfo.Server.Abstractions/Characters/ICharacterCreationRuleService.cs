@@ -32,7 +32,7 @@ public sealed record NewCharacterStartingState(
 /// </remarks>
 public interface ICharacterCreationRuleService
 {
-    /// <summary>How many characters one account may hold.</summary>
+    /// <summary>Base capacity before account slot expansions.</summary>
     ushort AccountSlotLimit { get; }
 
     /// <summary>Whether the game has a job under this identifier.</summary>

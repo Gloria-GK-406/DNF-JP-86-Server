@@ -33,7 +33,7 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
     IGuildRedPacketPurchasePolicy redPackets, ICharacterRenameDomainService renames,
     CharacterRenameRuleService renameRules, ICharacterIdentityQueryDomainService identities, ICharacterTable owners,
     IItemLifecycleDomainService lifecycle, IMailboxDomainService mailbox,
-    ICharacterSkillStateDomainService skills) : ICeraShopDomainService
+    CharacterSlotDomainService slots, ICharacterSkillStateDomainService skills) : ICeraShopDomainService
 {
     public async ValueTask<CeraShopPurchaseResult> PurchaseAsync(SelectedSessionIdentity session, CeraShopPurchaseInput input,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
@@ -67,6 +67,13 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         if (renameCards.Length > 0 && (renameCards is not [1]
             || !await renames.CanPurchaseMallCardAsync(session, progress.Level, now, cancellationToken).ConfigureAwait(false)))
             return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, "Character rename card is unavailable.");
+        int? previousSlots = null;
+        if (quote.ExtraCharacterSlots > 0)
+        {
+            previousSlots = await slots.PlanAsync(session.AccountId, quote.ExtraCharacterSlots, cancellationToken).ConfigureAwait(false);
+            if (previousSlots is null)
+                return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, "Character slot limit exceeded.");
+        }
         if (!quote.SkillBuilds.IsEmpty)
         {
             var builds = await skills.BuildsAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
@@ -136,6 +143,8 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         gold = await ApplyChargesAsync(session, before, plan, gold, restrictionEffects, now, footprint, cancellationToken)
             .ConfigureAwait(false);
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+        if (previousSlots is int expected)
+            await slots.ExpandAsync(session.AccountId, expected, quote.ExtraCharacterSlots, cancellationToken).ConfigureAwait(false);
         if (capacityChanges.Count > 0)
             await expansion.ApplyPurchaseAsync(session, capacityChanges, cancellationToken).ConfigureAwait(false);
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));

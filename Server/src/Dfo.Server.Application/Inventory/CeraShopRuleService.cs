@@ -35,6 +35,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
         var subscriptions = ImmutableArray.CreateBuilder<CeraShopSubscriptionGrant>();
         var nameTags = ImmutableArray.CreateBuilder<Dfo.Server.Abstractions.Characters.NameTagPurchase>();
         var restrictions = ImmutableArray.CreateBuilder<CeraShopPurchaseRestrictionDeclaration>();
+        var extraCharacterSlots = 0;
         var skillBuilds = ImmutableArray.CreateBuilder<Dfo.Server.Data.Characters.SkillBuildId>();
         try
         {
@@ -57,7 +58,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId}: unrecognized [not stackable buy] product.");
                 if (product.PurchaseRestriction is { } restriction)
                 {
-                    if (restriction.RestrictionId <= 0 || restriction.CooldownDays < 0 || restriction.InitialFlag != 1)
+                    if (restriction.RestrictionId <= 0 || restriction.CooldownDays < 0 || !restriction.HasSupportedDefault)
                         throw Refuse(CeraShopRejection.UnsupportedProduct, "Unsupported purchase restriction declaration.");
                     if (restrictions.Any(r => r.RestrictionId == restriction.RestrictionId))
                         throw Refuse(CeraShopRejection.PurchaseRestricted, "A restricted product may occur only once in a cart.");
@@ -74,6 +75,8 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                         product.ProductId, product.ItemId, cancellationToken).ConfigureAwait(false);
                     if (expansion is not null && product.Count == 1 && price.Period == 0)
                         expansions.Add(expansion);
+                    else if (product is { Category: "[premium]", ItemId: 2660239, Count: 1 } && price.Period == 0)
+                        extraCharacterSlots++;
                     else if (skillBuild)
                     {
                         if (skillBuilds.Contains(SkillBuildExpansionRule.Unlocks))
@@ -139,7 +142,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                 throw Refuse(CeraShopRejection.UnsupportedProduct, "Cart contains rights that cannot be delivered as gifts.");
             return new(CeraShopRejection.None, new(products.ToImmutable(), charges.ToImmutable(), grants.ToImmutable())
                 { Expansions = expansions.ToImmutable(), Subscriptions = subscriptions.ToImmutable(), NameTags = nameTags.ToImmutable(), Restrictions = restrictions.ToImmutable(),
-                    SkillBuilds = skillBuilds.ToImmutable() }, null);
+                    ExtraCharacterSlots = extraCharacterSlots, SkillBuilds = skillBuilds.ToImmutable() }, null);
         }
         catch (QuoteRefusal failure) { return new(failure.Reason, null, failure.Message); }
         catch (OverflowException) { return new(CeraShopRejection.UnsupportedProduct, null, "Purchase quantity or expiration cannot be represented."); }
@@ -153,7 +156,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
         {
             foreach (var declaration in quote.Restrictions)
             {
-                if (declaration.RestrictionId <= 0 || declaration.CooldownDays is < 0 or > byte.MaxValue || declaration.InitialFlag != 1)
+                if (declaration.RestrictionId <= 0 || declaration.CooldownDays is < 0 or > byte.MaxValue || !declaration.HasSupportedDefault)
                     return new(CeraShopRejection.UnsupportedProduct, null, "Unsupported purchase restriction declaration.");
                 if (!seen.Add(declaration.RestrictionId))
                     return new(CeraShopRejection.PurchaseRestricted, null, "Duplicate purchase restriction in cart.");

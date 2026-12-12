@@ -16,6 +16,7 @@ public sealed record CeraShopGrant(CeraShopItemDefinition Item, ItemPlacement Pl
 public sealed record CeraShopQuote(ImmutableArray<int> ProductIds, ImmutableArray<CeraShopCharge> Charges,
     ImmutableArray<CeraShopGrant> Grants)
 {
+    public int ExtraCharacterSlots { get; init; }
     public ImmutableArray<InventoryExpansionGrant> Expansions { get; init; } = [];
     public ImmutableArray<CeraShopSubscriptionGrant> Subscriptions { get; init; } = [];
     public ImmutableArray<Dfo.Server.Abstractions.Characters.NameTagPurchase> NameTags { get; init; } = [];

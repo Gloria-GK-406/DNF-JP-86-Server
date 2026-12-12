@@ -195,7 +195,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         var diagnostics = result.Diagnostics.ToBuilder();
         diagnostics.AddRange(contentDiagnostics);
         if (row.Malformed) diagnostics.Add(new("MalformedCatalog", CatalogPath, "Duplicate product or incomplete category row."));
-        if (purchaseRestrictions.TryGetValue(id, out var restriction) && restriction.InitialFlag != 1)
+        if (purchaseRestrictions.TryGetValue(id, out var restriction) && !restriction.HasSupportedDefault)
             diagnostics.Add(new("PurchaseRestriction", CatalogPath, $"Unsupported initial purchase restriction flag {restriction.InitialFlag}."));
         if (item is null) diagnostics.Add(new("MissingItem", CatalogPath, $"Item {itemId} is not readable."));
         var slots = ImmutableArray.CreateBuilder<int>();
@@ -440,7 +440,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
             var abilities = ImmutableArray.CreateBuilder<int>();
             foreach (var ability in top.Where(s => s.Name == Fields.AvatarSelectAbilityField.Name))
             {
-                var parsed = ParseAvatarAbilities(ability.Values, provider.Archive.ResolveString, path);
+                var parsed = ParseAvatarAbilities(ability.Values, provider.Archive.ResolveString, path, inline: true);
                 abilities.AddRange(parsed.Abilities);
                 errors.AddRange(parsed.Diagnostics);
             }
@@ -541,7 +541,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
     }
 
     internal static (ImmutableArray<int> Abilities, ImmutableArray<CeraShopDiagnostic> Diagnostics)
-        ParseAvatarAbilities(IReadOnlyList<PvfToken> values, Func<int, string> text, string source)
+        ParseAvatarAbilities(IReadOnlyList<PvfToken> values, Func<int, string> text, string source, bool inline = false)
     {
         var abilities = ImmutableArray.CreateBuilder<int>();
         var seen = new HashSet<int>();
@@ -563,6 +563,12 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
             abilities.Add(values[offset].Value);
             offset += skill ? 5 : 4;
         }
+        // Some inline stat lists end in the next consecutive index alone. It carries no
+        // ability, so never offer it. Shared cases and partial option bodies stay strict.
+        if (inline && offset > 0 && offset == values.Count - 1 && offset == abilities.Count * 4
+            && values[offset].Kind == PvfTokenKind.Int32 && values[offset].Value == abilities.Count
+            && abilities.SequenceEqual(Enumerable.Range(0, abilities.Count)))
+            offset++;
         // Do not return a valid prefix if a later option cannot be understood.
         return offset == values.Count && abilities.Count > 0 ? (abilities.ToImmutable(), [])
             : ([], [new("UnsupportedAvatarAbilities", source, "Empty, malformed or duplicate avatar option.")]);

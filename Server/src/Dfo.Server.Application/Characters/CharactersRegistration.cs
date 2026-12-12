@@ -114,6 +114,7 @@ internal static class CharactersRegistration
         // The character entity sits below the world and the effects; the roster, which creates and draws
         // characters, sits above initialization and appearance, which both reach the entity.
         services.TryAddSingleton<ICharacterDomainService, CharacterDomainService>();
+        services.TryAddSingleton<CharacterSlotDomainService>();
         services.TryAddSingleton<ICharacterRosterDomainService, CharacterRosterDomainService>();
         services.TryAddSingleton<AccountStrikerRuleService>();
         services.TryAddSingleton<StrikerCharacterProjection>();
