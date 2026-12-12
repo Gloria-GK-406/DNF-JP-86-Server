@@ -69,7 +69,7 @@ internal static class HotDealPurchaseExecution
         HotDealStatus.QuoteChanged => "报价已变化，请重新打开特卖页。",
         HotDealStatus.AlreadyBought => "本账号今日已购。",
         HotDealStatus.SoldOut => "本档已售罄。",
-        HotDealStatus.InsufficientFunds => "特惠之心不足。",
+        HotDealStatus.InsufficientFunds => "特惠之心余额不足。",
         _ => "购买未完成，请稍后重新查询。",
     };
 }
