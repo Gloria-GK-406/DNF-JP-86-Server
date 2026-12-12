@@ -3,8 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    # 托管活动重构集成分支：子 PR 合入集成分支，完成后再整体合入 main。
-    branches: [main, 'refactor/**']
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
