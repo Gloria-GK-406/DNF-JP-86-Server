@@ -137,7 +137,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 
 ## A21 活动 NPC 与养成入口（#502）
 
-**CurrentImplementation（本地候选）**。GM 活动 `60502` 配置后，赛丽亚房间的 3093 走公共活动 NPC 投影。关闭时发移除，开启时先移除再显示。活动期间用区域聊天 `!raise` 进入养成。隔离 TCP 已验登录、启用和停用帧，A21 客户端画面待测。 [测试入口](../../../Document/tasks/a21-activity-502/README.md#1123-测试环境)
+**CurrentImplementation（本地候选）**。GM 活动 `60502` 配置后，赛丽亚房间的 3093 走公共活动 NPC 投影。关闭时发移除，开启时先移除再显示。活动期间从赛丽亚房间「我的幸福小家 → 进入」进入养成。隔离 TCP 已验登录、启用和停用帧，A21 客户端画面待测。 [测试入口](../../../Document/tasks/a21-activity-502/README.md#1123-测试环境)
 
 **ClientStatic / Confirmed**。两份 A21 镜像的 handler 均在 RVA `0x004A2967` 消费一个 `u8`，将其与 2 比较，随后在 `0x004A2987` 调用 DSTR helper `0x0234FCB0`，再处理动态 NPC 定义。
 
@@ -145,4 +145,4 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 
 ## 钓鱼池塘（#95）
 
-**ContentStatic / CurrentImplementation。** dev PVF 的池塘 NPC 20205 声明显隐事件 2155。隔离服开启 `Fishing:EnableTownNpc` 后，GM 活动 60095 控制暗黑城活动广场 `2:2` 的候选点位 `(2050,240)`。隔离 TCP 核对关闭只撤下、开放先撤后摆、离开不重发与重进再次投影，并校验 [NOTI 0x006C](NOTI-0x006C.md) 的 2155 开关。原生模式同时摆放钓鱼精灵 20204（候选坐标 1940,240），为制饵窗口和商店提供入口。真实客户端渲染与点击结果仍待验收。见 [#95 原生实机步骤](../../../Document/tasks/a21-activity-95/native-ui.md#1123-原生隔离服)。
+**ContentStatic / CurrentImplementation。** dev PVF 的池塘 NPC 20205 声明显隐事件 2155。GM 活动 60095 保存过配置后，由其开放状态控制暗黑城活动广场 `2:2` 的候选点位 `(2050,240)`，没有部署开关。隔离 TCP 核对关闭只撤下、开放先撤后摆、离开不重发与重进再次投影，并校验 [NOTI 0x006C](NOTI-0x006C.md) 的 2155 开关。同时摆放钓鱼精灵 20204（候选坐标 1940,240），为制饵窗口和商店提供入口。真实客户端渲染与点击结果仍待验收。见 [#95 原生实机步骤](../../../Document/tasks/a21-activity-95/native-ui.md#1123-原生隔离服)。

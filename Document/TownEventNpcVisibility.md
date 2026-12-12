@@ -27,7 +27,7 @@
 
 ## 动态点位刷新
 
-需要独立部署开关时，在声明的 `Deployment` 中登记分节名并把 `TownNpc` 列为可关闭表层，开关键为 `<分节>:EnableTownNpc`（如莫妮的 `MoroLaboratory:EnableTownNpc`），由宿主配置决定是否启用动态点位。已启用点位的运营开闭由同一个 GM 活动控制。NPC 开关未配置时需沿用同分节另一个开关的，在 `Deployment.Fallbacks` 中登记该回落键（宾果 `Bingo:EnableNativeBoard`、钓鱼 `Fishing:EnableNative`）；活动自身需要读取同一开关时，经 `ManagedEventDeploymentSwitches` 按声明读取，不再手写键名。
+需要独立部署开关时，在声明的 `Deployment` 中登记分节名并把 `TownNpc` 列为可关闭表层，开关键为 `<分节>:EnableTownNpc`（如莫妮的 `MoroLaboratory:EnableTownNpc`），由宿主配置决定是否启用动态点位。已启用点位的运营开闭由同一个 GM 活动控制。开关未配置时关闭，不回落到其他键；活动自身需要读取同一开关时，经 `ManagedEventDeploymentSwitches` 按声明读取，不再手写键名。不需要部署开关、只等运营配置的活动（如宾果、钓鱼）声明 `TownNpcsAwaitConfiguration`。
 
 - 从托管活动的当前有效状态和会话所在区域读取点位。选角进城、切入目标区域及回城时按当前状态组帧。接入 GM 启停和有效期边界的在线刷新，投影发给当前位于目标区域的会话。 [托管活动通知](EventsAndNotifications.md#托管活动通知)
 - 复用 `0x027F` 的已验证刷新顺序。开放时先撤下同一动态点位再显示，关闭时只撤下。重复刷新后同一处仍只有一个实体。

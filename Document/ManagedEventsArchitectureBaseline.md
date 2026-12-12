@@ -33,7 +33,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。添加活动不�
 | 表层显隐 | NPC 显隐、HUD 图标与日历、特殊 UI 入口、按活动 ID 隐藏的地图 | 声明数据，框架按开放组帧 |
 | 内容开放门 | 活动控制的副本、地图、任务（服务端准入与客户端定时行同读一份） | 声明数据，主干准入经通用开放门查询 |
 | 效果叠加 | 特殊 buff、特殊掉落、经验／疲劳／爆率倍率 | 声明数据为主，主干效果 owner 经贡献接口读取 |
-| 参与接缝 | 主干事件上的进度记录（通关、击杀、登录计数）、交互入口（商店、聊天、道具使用、完成券） | 时机 owner 的登记接口 |
+| 参与接缝 | 主干事件上的进度记录（通关、击杀、登录计数）、交互入口（商店、道具使用、完成券） | 时机 owner 的登记接口 |
 | 核心玩法 | 宾果、钓鱼、麻将等活动自有逻辑 | 独立接口，自由设计 |
 
 接缝契约规则（D-ME4、D-ME5）：活动借用哪个原生机制，就由该机制的 owner 在那里提供登记点。扩展点分四类：
@@ -43,7 +43,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。添加活动不�
 | 纯声明 | 表层显隐、受控内容、部署开关 | 写进声明数据，框架按开放状态执行 | `Calendar`、`TownNpcs`、`ControlledContent` |
 | 事件吸收（观察型） | 事后记进度（通关计数、签到、强化后进度） | owner 发布判定好的事实；活动在提交后的独立事务中处理，失败不回滚主干 | `DungeonClearSettled`、`EquipmentReinforced` |
 | 登记贡献型 | 往主干结果里加东西（掉落、倍率、结算奖励、豁免、期次） | 返回通用贡献，合成规则与顺序由 owner 规定；同事务 | `IDungeonClearRewardContribution`、`IWorldDropContribution`、`IGameplayBenefitSource<T>` |
-| 登记认领型 | 认领一个请求（聊天指令、商店、道具使用、堆叠动作、任务、城镇、副本入场） | 按键登记，宿主构建时校验唯一，不做“挨个询问” | `AddNpcShopParticipant`、`IChatCommandParticipant`、`IStackableUseParticipant` |
+| 登记认领型 | 认领一个请求（商店、道具使用、堆叠动作、任务、城镇、副本入场） | 按键登记，宿主构建时校验唯一，不做“挨个询问” | `AddNpcShopParticipant`、`IStackableUseParticipant` |
 
 共同规则：参与者按事实发生时刻判断本活动是否开放；主干结果记录不出现活动专属字段，活动帧由活动自己的客户端参与者发出。
 
@@ -61,7 +61,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。添加活动不�
 | E6a | 副本通关结算 | 主干：副本通关事实结算 | 主干（接缝宿主） | 通关结算顺序、有效通关判定 | `IDungeonClearSettlementDomainService`；发布 `DungeonClearSettled`；`IDungeonClearRewardContribution` | confirmed | `World/DungeonClearSettlementDomainService.cs` |
 | E6b | 怪物与世界掉落 | 主干：掉落抽取与生成 | 接缝宿主 | 掉落抽取 | `IMonsterDropDomainService`、`IWorldDropContribution`（公开契约，贡献只追加，按声明位置与登记顺序并入地面列表） | confirmed | `World/MonsterDropDomainService.cs`；5 个活动用贡献接口 |
 | E6c | NPC 商店 | 主干：NPC 购买与出售 | 接缝宿主 | 商店交易 | `INpcShopDomainService`；`AddNpcShopParticipant`、`INpcShopCounterScope`、`INpcShopPriceContribution` | confirmed | `Inventory/NpcShopDomainService.cs` |
-| E6d | 聊天 | 主干：聊天发送与路由 | 接缝宿主（协议侧） | 聊天路由 | `GameSendChatCommand`；`IChatCommandParticipant` | confirmed | `Protocol/Game/SendChat/GameSendChatCommand.cs` |
+| E6d | 聊天 | 主干：聊天发送与路由 | 主干（不承接活动） | 聊天路由 | `GameSendChatCommand`；无活动登记点，活动不截获聊天文字 | confirmed | `Protocol/Game/SendChat/GameSendChatCommand.cs`；D-ME8 |
 | E6e | 道具使用与任务完成券 | 主干：消耗品效果、完成券 | 接缝宿主 | 道具效果分派 | `IStackableUseParticipant`、`IStackableUseOutcomeFrames`、`IQuestClearCouponAction`、`INpcTeleportDestination` | confirmed | `ItemUseEffectDomainService`、`UseStackableSlice`、`GameQuestClearCouponCommand` |
 | E6f | 任务 | 主干：任务接受、进度、完成 | 接缝宿主 | 任务事实 | `Abstractions/Quests`；`IQuestRuleParticipant` | confirmed | `Quests/*.cs` |
 | E6g | 城镇切区、入场落点与入场路由 | 主干：移动与副本入场 | 接缝宿主 | 位置与入场顺序 | `TownTransitDomainService`、`EntryPlacementRuleService`、`DungeonEntryRoutingDomainService`；`ITownAccessParticipant`、`IDungeonEntryRoute` | confirmed | 对应文件 |
@@ -106,9 +106,7 @@ Suspected out-of-role behaviors：无。偏离项与处置见 [ManagedEventsArch
 
 ## Unclear Identities and Unstructured Zones
 
-| Area | Observation | Hypothesis | Needed decision |
-|---|---|---|---|
-| 钓鱼部署开关 | 原生开关未配置时继承 `Fishing:EnableTownNpc`，NPC 开关未配置时回落到 `Fishing:EnableNative` | 任务文档记录的兼容行为，两键互为回落 | 无；改动会影响已部署配置 |
+无。
 
 ## Open Questions
 
@@ -135,3 +133,4 @@ Suspected out-of-role behaviors：无。偏离项与处置见 [ManagedEventsArch
 | 2026-12-11 | D-ME5 扩展点分四类：纯声明、事件吸收（观察型）、登记贡献型、登记认领型；登记点清单维护在 `ManagedEvents.md` | 用户 | accepted recommendation | B 层 |
 | 2026-12-11 | D-ME6 活动参与主干时机、日历、NPC 与新增活动接入的主干路径定为 stable；每个活动一个 `<活动>Registration.Add<活动>()` 入口 | 用户 | accepted recommendation | Trunk Paths、E7 |
 | 2026-12-11 | D-ME7 受控内容经通用开放门、有效通关由 E6a 判定、标题与说明以 GM 配置为准 | 用户 | accepted recommendation | Information Authorities |
+| 2026-12-12 | D-ME8 活动不提供聊天文字指令，删除聊天指令登记点；只有聊天入口的文字模式随之删除，宾果与钓鱼只留原生玩法，疲劳奖励固定为 PVF 内容 | 用户 | decided | E6d、E4 |

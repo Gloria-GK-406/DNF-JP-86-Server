@@ -31,6 +31,7 @@
 | W9 | 任务与城镇认领 | D-09、D-10 | create a home（E6f/E6g 按任务 ID、城镇 ID 登记） | W7 | 城镇准入的一部分先由 W7 承接 |
 | W10 | 安放与登记收敛 | D-14、D-15、D-18a/c/d | return home（E4/E7） | W2～W9 | 搬文件放最后，避免与迁移改动相互冲突 |
 | W11 | 文档与基线收尾 | Baseline Issues | change the baseline（文档同步） | W10 | 规则落定后一次写准 |
+| W12 | 删除聊天指令 | 验收后用户决定 | change the baseline（E6d 不再承接活动） | W11 | 实机验收后追加 |
 
 ## W0 棘轮守护
 
@@ -162,7 +163,7 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 - Decision needed before starting: 部署开关键改名会影响现有部署配置。推荐：新键为准、旧键兼容读取一个版本并在启动日志告警
 - 拆分：W6a 固定点位 NPC（莫妮、梅林、赫尔墨斯、克蕾雅、哥特派对、特卖专员、成长引导、幻影铁砧、卡西）；W6b 内容解析点位与自组帧 NPC，删除手写名册与 `ActivityTownNpcOptions`；W6c 日历；W6d 标题改写与客户端编号命名。
 - W6c 删除 `IManagedEventInfoContribution`：全部活动的日历行写进 `Calendar`，依赖部署或参数的 13 个活动经 `ProjectCalendar` 从声明行中选择、改写；迁移前后在默认、原生全开、池塘三种部署下逐活动对比 `0x006C` 编码一致。W6d 将 PcRoomTimePoint 的日历改为声明，按账号资格经 `ShowsCalendarTo` 过滤；`IEventInfoEntryDomainService` 改名为 `ITrunkEventInfoDomainService`，只留安图恩团本频道标记；特卖原生面板编号改为具名常量。标题改写已在 `ProjectCalendar` 中，不另设接口。
-- 现有开关键已是 `<分节>:EnableTownNpc`，W6a 不改键。W6b 中宾果、钓鱼的 NPC 开关由声明读取 `<分节>:EnableTownNpc`，未配置时经 `Deployment.Fallbacks` 回落到同分节的原生玩法开关 `Bingo:EnableNativeBoard`、`Fishing:EnableNative`，与原行为一致；原以配置行存在为前提或共用 NPC 的活动改用 `TownNpcsAwaitConfiguration`、`TownNpcsOpenWith`。
+- 现有开关键已是 `<分节>:EnableTownNpc`，W6a 不改键。W6b 中原以配置行存在为前提或共用 NPC 的活动改用 `TownNpcsAwaitConfiguration`、`TownNpcsOpenWith`。宾果、钓鱼的 NPC 不设部署开关，同样声明 `TownNpcsAwaitConfiguration`（见 W12）。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
@@ -276,6 +277,10 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 | 3 | 另立后续任务：客户端信号对照表（内容 → 客户端实际读取的门 → 证据等级），认定冗余信号后改声明数据合并 | 任务登记 |
 
 - W11：`ManagedEvents.md` 新增步骤加入订阅一步，登记点章节改为“扩展点”，列出四类、各登记点的类型，并补世界掉落、玩法收益、疲劳消耗、经验发放、礼包开启、副本首领通关与选角入场。`EventsAndNotifications.md` 补 `day-reset` 种类。托管活动基线与父基线按下表更新。步骤 3 的客户端信号对照表尚未立项，由用户决定。
+
+## W12 删除聊天指令
+
+- W12：按用户决定删除全部活动聊天指令与聊天指令登记点 `IChatCommandParticipant`。只经聊天可达的玩法一并删除：巨型南瓜碎片兑换、幸运气球文字状态与开盒、幻影铁砧报价与锤子日领、勇士酷跑城镇直入与指令兑换、骰子棋盘投骰码、好运袖珍罐文字开局与停止、凤凰武器文字强化等。宾果删去文字盘并取消 `Bingo:EnableNativeBoard`，钓鱼删去聊天候选并取消 `Fishing:EnableNative`，疲劳奖励去掉 GM 参数、固定为 PVF 内容。特卖只留原生面板：取消 `HotDeal:NativePanelEnabled` 与金币支付，只收爱心。宾果、钓鱼的 NPC 改为只等 GM 配置，`Deployment.Fallbacks` 随之删除。被弃用的账本表只为结构兼容保留，表结构版本不变。
 
 ## Baseline Map Update
 

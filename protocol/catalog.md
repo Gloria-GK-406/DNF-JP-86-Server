@@ -21,13 +21,13 @@
 
 ## 限时特卖（#540，本地候选）
 
-**ClientStatic / ContentStatic。** A21 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 操作 `1` 查询、`2` 购买。活动日历 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#限时特卖-540) 的 `hot deal event window/0/0` 链接打开交易页，购买按钮检查活动身份 `2290`。[NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖) 播放活动浮条。**CurrentImplementation / ClientVerified（两条购买路径）。** 1123 已确认聊天购买和原生购买成功，隔离库确认扣除材料及礼盒入邮箱。公告和应答均已修正为商品 ID 和数量，修正后的客户端图标待回看。[规则和接线](../Document/tasks/a21-activity-540/README.md)
+**ClientStatic / ContentStatic。** A21 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 操作 `1` 查询、`2` 购买。活动日历 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#限时特卖-540) 的 `hot deal event window/0/0` 链接打开交易页，购买按钮检查活动身份 `2290`。[NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖) 播放活动浮条。**CurrentImplementation / ClientVerified（原生购买）。** 交易只经原生面板、只收特惠之心。1123 已确认原生购买成功，隔离库确认扣除材料及礼盒入邮箱。公告和应答均已修正为商品 ID 和数量，修正后的客户端图标待回看。[规则和接线](../Document/tasks/a21-activity-540/README.md)
 
 活动启停后用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 更新暗黑城广场的特惠专员。TCP 验证撤下、显示及再次撤下。用户实机确认点击专员能打开普通商店。可选原生交易页已接入相同购买事务，隔离 TCP 回归日历链接、浮条通知、查询、扣心与邮件领取。
 
 ## 2026-12-04 凤凰武器活动（#542，本地候选）
 
-**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
+**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
 
 ## 2026-12-04 成长装备专题活动（#536，本地候选）
 
@@ -43,12 +43,12 @@
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，
 以 [NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#2356-幸运气球盘面) 同步盘面和余额，
 用 [CMD 0x04D9](game/client-to-server/0x04D9.md#幸运气球盘操作514) 投镖和重置。
-服务端城镇聊天提供 [NOTI 0x04B0](game/server-to-client/NOTI-0x04B0.md#幸运气球颜色余额514) 开窗候选及文字操作。
+服务端不发送 [NOTI 0x04B0](game/server-to-client/NOTI-0x04B0.md#幸运气球颜色余额514)，该帧只保留客户端开窗路径的静态与实机证据。
 [规则与验收](../Document/tasks/a21-activity-514/README.md)
 
 ## 巨型南瓜（#520，待 A21 实机）
 
-**ClientStatic / CurrentImplementation（候选）**。[CMD `0x0498`](game/client-to-server/0x0498.md#巨型南瓜首版) 查询血量，[CMD `0x0499`](game/client-to-server/0x0499.md#巨型南瓜首版) 扣斧并击打。两种成功响应共享 A21 窗口 `0x351`，按各自的三段 32 位值更新窗口。候选开放条件、城镇聊天入口及实机步骤见 [任务记录](../Document/tasks/a21-activity-520/README.md)。
+**ClientStatic / CurrentImplementation（候选）**。[CMD `0x0498`](game/client-to-server/0x0498.md#巨型南瓜首版) 查询血量，[CMD `0x0499`](game/client-to-server/0x0499.md#巨型南瓜首版) 扣斧并击打。两种成功响应共享 A21 窗口 `0x351`，按各自的三段 32 位值更新窗口。候选开放条件、原生入口及实机步骤见 [任务记录](../Document/tasks/a21-activity-520/README.md)。
 
 ## 圆桌骑士（#512，首版 A21 路径已实测）
 
@@ -163,7 +163,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 [逐号分类与 GitHub 功能任务](../Document/tasks/a21-protocol-backlog/README.md) 按方向、族与类型保留本轮初筛的 1,437 个身份。来源包含 ClientStatic、原有线证、同版参照与主线源码对账。本文的注册覆盖与各实际玩家操作的进度分别判读。
 
-**#97 大富翁／骰子（CurrentImplementation / ClientVerified 开窗及投骰）**。个人棋盘发布活动日历条目，通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#骰子棋盘97) 的客户端身份 145 初始化骰子模块。骰子图标和城镇 `!dice open` 打开 A21 窗口 `0x59`，接通 [查询](game/client-to-server/0x0276.md#a21-查询请求与成功应答)、[投骰](game/client-to-server/0x0277.md#a21-投骰成功应答) 和 [额外机会退出](game/client-to-server/0x0282.md)。窗口加载现有多尼尔主题 PVF，服务端维护 28 格候选规则及邮件交付。[候选规则、三方证据与实机步骤](../Document/tasks/a21-activity-97/README.md)
+**#97 大富翁／骰子（CurrentImplementation / ClientVerified 开窗及投骰）**。个人棋盘发布活动日历条目，通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#骰子棋盘97) 的客户端身份 145 初始化骰子模块。骰子图标打开 A21 窗口 `0x59`，接通 [查询](game/client-to-server/0x0276.md#a21-查询请求与成功应答)、[投骰](game/client-to-server/0x0277.md#a21-投骰成功应答) 和 [额外机会退出](game/client-to-server/0x0282.md)。窗口加载现有多尼尔主题 PVF，服务端维护 28 格候选规则及邮件交付。[候选规则、三方证据与实机步骤](../Document/tasks/a21-activity-97/README.md)
 
 初始待取证队列的 392 个身份已逐条完成静态复核。各项复核结论及剩余证据见[待取证条目静态复核](../Document/tasks/a21-protocol-backlog/README.md#待取证条目静态复核)。
 
@@ -214,7 +214,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 **ClientStatic / ContentStatic。** [CMD `0x0215`](game/client-to-server/0x0215.md) 在客户端状态门后发空正文。[NOTI `0x01D7`](game/server-to-client/NOTI-0x01D7.md) 显示失败提示，[`0x01D8`](game/server-to-client/NOTI-0x01D8.md)、[`0x01D9`](game/server-to-client/NOTI-0x01D9.md)、[`0x01DA`](game/server-to-client/NOTI-0x01DA.md) 的消费路径已复核。当前 PVF 保留国服三人竞速配置，旧赛道未进入正常副本登记。A21 日服入口、加入上行、开赛投影、过线同步及发奖仍缺原生样本。[版本对照与取证路径](../Document/tasks/a21-activity-98/README.md)
 ### 老虎机活动（#522，待日服 A21 入口与结算取证）
 
-**ClientStatic / ContentStatic / CurrentImplementation（任务分支）**。活动 `184` 通过通用 `0x006C` 宣告。空正文启动和执行由同一服务处理，普通频道城镇聊天 `!slot` 可直接操作同一轮次。奖项写邮箱，日额度按账号恢复。原生入口及字段显示待实机。列表请求 [CMD `0x02CD`](game/client-to-server/0x02CD.md#a21-奖品列表调用) 和追加机会 [NOTI `0x03F7`](game/server-to-client/NOTI-0x03F7.md#a21-追加机会提示) 保留静态证据。 [候选规则与验收](../Document/tasks/a21-activity-522/README.md)
+**ClientStatic / ContentStatic / CurrentImplementation（任务分支）**。活动 `184` 通过通用 `0x006C` 宣告。空正文启动和执行由同一服务处理。奖项写邮箱，日额度按账号恢复。原生入口及字段显示待实机。列表请求 [CMD `0x02CD`](game/client-to-server/0x02CD.md#a21-奖品列表调用) 和追加机会 [NOTI `0x03F7`](game/server-to-client/NOTI-0x03F7.md#a21-追加机会提示) 保留静态证据。 [候选规则与验收](../Document/tasks/a21-activity-522/README.md)
 
 | 族 | Type | 任务分支接线 | 证据 |
 | --- | --- | --- | --- |
@@ -246,7 +246,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 冒险家养成小游戏（#502）
 
-**CurrentImplementation（本地候选）**。托管活动 60502 从 [区域聊天 `!raise`](game/client-to-server/0x0011.md#冒险家养成入口502) 进入，使用现有活动列表、系统聊天和邮件。隔离 TCP 已验证养成、专属采集、重登续玩和成年金币领取，真实 A21 测试待安排。 [规则和测试步骤](../Document/tasks/a21-activity-502/README.md)
+**CurrentImplementation（本地候选）**。托管活动 60502 只走 A21 原生入口：赛丽亚房间「我的幸福小家 → 进入」进入镇 29，进度按账号和期次保存。 [规则和测试步骤](../Document/tasks/a21-activity-502/README.md)
 
 **ClientStatic / ContentStatic。** A21 原生使用活动 ID 284，dev 和 upstream PVF 均有活动镇 29、NPC 3093/3094 及休假副本 6005。请求为 [创建 0x0352](game/client-to-server/0x0352.md) 的单 DSTR、[养成 0x0353](game/client-to-server/0x0353.md) 的两个 `u8`、[重置 0x0354](game/client-to-server/0x0354.md) 与 [访客 0x0356](game/client-to-server/0x0356.md) 的零正文，以及 [休假 0x0355](game/client-to-server/0x0355.md) 的两阶段 13 B 上报。[全量 0x0315](game/server-to-client/NOTI-0x0315.md) 消费姓名和结局记录，[升级 0x0316](game/server-to-client/NOTI-0x0316.md) 消费 28 B。**CurrentImplementation。** #502 本地候选已接镇 29 和独立 6005 回合，隔离 TCP 经同一角色验证状态、库存和结算。A21 真实入口、冰冰兑换界面及成年演出仍待客户端复测。 [三方对照](../Document/tasks/a21-activity-502/README.md#三方证据)
 
@@ -256,7 +256,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 钓鱼（#95）
 
-**ClientStatic / CurrentImplementation。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的池塘分支区分手动和自动，复用同号历史道具回执。[CMD 0x04B0](game/client-to-server/0x04B0.md) 与 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 接入在线制饵窗口。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 有护符状态静态证据。旧 [NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。未启用原生时可配置区域聊天候选 [CMD 0x0011](game/client-to-server/0x0011.md#钓鱼候选95)。
+**ClientStatic / CurrentImplementation。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的池塘分支区分手动和自动，复用同号历史道具回执。[CMD 0x04B0](game/client-to-server/0x04B0.md) 与 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 接入在线制饵窗口。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 有护符状态静态证据。旧 [NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。原生池塘与制饵是唯一玩法。
 
 **ClientVerified（用户实测）。** A21 池塘可完成钓鱼，隔离库确认扣饵、易拉罐入库及前两档制饵记录。逐竿鱼种和协议原帧待补。[原生验收](../Document/tasks/a21-activity-95/native-ui.md)
 
@@ -264,7 +264,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / Confirmed**。已复核 [NOTI 0x01C5 快照](game/server-to-client/NOTI-0x01C5.md#a21-棋盘快照) 的 103 字节接受分支、[NOTI 0x01C6 标记刷新](game/server-to-client/NOTI-0x01C6.md#a21-标记刷新) 及 [NOTI 0x030F 开盒结果](game/server-to-client/NOTI-0x030F.md#a21-开盒结果消费者)。另确认 [领奖 0x0202](game/client-to-server/0x0202.md#a21-领奖回调)、[猜数 0x0203](game/client-to-server/0x0203.md#a21-猜数回调)、[重置 0x02AB](game/client-to-server/0x02AB.md#a21-重置回调)、[标记 0x034F](game/client-to-server/0x034F.md#a21-标记请求回调) 和 [印章 0x0410](game/client-to-server/0x0410.md#a21-印章回调) 的客户端回调。
 
-**CurrentImplementation / ClientVerified（开窗）**。原生候选启用时通过 [0x006C](game/server-to-client/NOTI-0x006C.md#宾果96) 投影客户端身份 106，已实机见 HUD 和 0xD8 的 9×9 棋盘。原生五档箱走全局怪物掉落；TCP 回归覆盖击杀拾取、实体箱使用、猜数、领取和重置。已静态确认重置页通关目标、当前进度和可用次数字段，原生操作实机结果待确认。关闭原生模式时仍可用 `!bingo`，仅向本人发 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md)。[原生接入和复验路径](../Document/tasks/a21-activity-96/native.md)
+**CurrentImplementation / ClientVerified（开窗）**。原生棋盘是唯一玩法，活动开放时通过 [0x006C](game/server-to-client/NOTI-0x006C.md#宾果96) 投影客户端身份 106，已实机见 HUD 和 0xD8 的 9×9 棋盘。原生五档箱走全局怪物掉落；TCP 回归覆盖击杀拾取、实体箱使用、猜数、领取和重置。已静态确认重置页通关目标、当前进度和可用次数字段，原生操作实机结果待确认。[原生接入和复验路径](../Document/tasks/a21-activity-96/native.md)
 
 **ClientStatic / ClientVerified（未开窗的领奖路径）。** [0x01C6 会先写盘面，再初始化未打开的窗口](game/server-to-client/NOTI-0x01C6.md#棋盘未打开时的领奖分支)。如果初始化时已达八线，客户端会把本地标志置为已处理，完成动画结束后仍无领取按钮。改为先以八线前标记创建窗口后，1123 的已完成棋盘能从原生按钮领取，存档读回八档道具邮件和领取结果。
 
