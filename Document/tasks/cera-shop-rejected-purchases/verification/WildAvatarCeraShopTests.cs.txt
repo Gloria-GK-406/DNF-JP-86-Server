@@ -1,0 +1,30 @@
+using Dfo.Server.Abstractions.Content;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Application.Tests.Inventory;
+
+public sealed class WildAvatarCeraShopTests
+{
+    [Theory]
+    [InlineData(5308, 52)]
+    [InlineData(5309, 55)]
+    [InlineData(5310, 53)]
+    [InlineData(5311, 54)]
+    [InlineData(5312, 56)]
+    [InlineData(5129, 10008024)]
+    [InlineData(5130, 10008023)]
+    [InlineData(5131, 10008022)]
+    [InlineData(5132, 10008027)]
+    [InlineData(5133, 10008026)]
+    public async Task Purchase(int product, int item)
+    {
+        using var shop = new CeraShopFixture(useArchive: true);
+        var catalog = shop.Host.Services.GetRequiredService<ICeraShopDefinitionSource>();
+        Assert.Equal(item, (await catalog.GetProductAsync(product, default))!.ItemId);
+        var entry = await CeraShopRejectedCategoryTests.CartEntryAsync(shop, product);
+        var result = await shop.Buy(entry);
+        Assert.True(result.Receipt is not null, $"{product}: {result.Rejection}: {result.Detail}");
+        Assert.Equal(81200, shop.Cera);
+        Assert.Equal(1, shop.Host.Count(item));
+    }
+}
