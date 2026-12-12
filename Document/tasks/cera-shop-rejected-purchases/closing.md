@@ -2,6 +2,8 @@
 
 分支基线 `ad888cf3b`，与主干 `76d8ba0f9` 之间已有第一轮商城修复。使用 ClientStore dev 的 Script.pvf，SHA-256 为 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。沿用[全目录工具](../../../.rks-agent/tasks/cera-shop-rejected-purchases/verification/support/ZzCeraShopCatalogAudit.cs.txt)，85 级、空背包、余额充足、每个选择组取首项。按商品号逐行对比 37,204 行，自购报价和规划拒绝由 53 降至 26，恢复 27，新增拒绝 0。此检查不覆盖所有选项组合、客户端可见性或实际付款。
 
+> 后续[权益 16 修订](premium16-observation.md)已在独立通道 cera-no16 移除海之勇者礼包中的物品 29，十款模拟购买通过，剩余 16 条拒购。下文保留原 dev 基线。
+
 ## 新增支持
 
 - **装扮 24 行**。295516–295527、455192–455203。dev 内联 `[avatar select ability]` 分别为完整的 0–2、0–3 属性后跟单独的 3、4。仅在连续、从零起的完整属性序列后忽略这个孤立的下一序号，不能选择它。技能、共享表、重复项和半条属性仍按原规则检查。内容可由 PvfProbe dump 物品 2688214、2740837 对应 equ 复核。此容错是 CurrentImplementation，客户端展示待验。
