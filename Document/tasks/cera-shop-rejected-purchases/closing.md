@@ -33,6 +33,23 @@
 
 117465 遗忘之契约虽标注 fake，商城中未找到同一权益的正常独立商品，因此保留并继续拒购。全目录从 37,208 减至 37,204，其他行完全一致。剩余拒购 6 条（−1、102237、103944–103946、117465）。134 项商城应用层测试通过，覆盖正常商品购买和续期、已撤下编号不扣款不发权益。未做 A21 实购。
 
+## 修订版剩余拒购归类（cera-no16.4）
+
+37,204 条目录记录中有 6 条报价被拒。5 条正商品号由下列功能 issue 跟踪，另 1 条为非独立销售的标题行。此处保留原始审计计数，不放宽交易校验。
+
+| 商品号 | 处理 |
+|---|---|
+| 102237 | [#657 宠物封印胶囊](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/657) |
+| 103944–103946 | [#658 商城购买组历史、活动 132 和新年礼盒](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/658)，[显隐对照](../../../protocol/game/server-to-client/NOTI-0x0044.md#购买组-70153-实机对照2026-12-12)已完成，未开放实购 |
+| 117465 | [#656 遗忘之契约](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/656)，保留占位记录，不按 1 点券销售 |
+| −1 | 魔王之契约标题行，保留 PVF，继续拒绝直接下单 |
+
+### 魔王之契约标题行
+
+**ContentStatic / High**。etc/cerashop.etc 的 [selectable character premium] 首行为 「-1 2681927 -1 7 0 2000 魔王之契约 0 -1」。商品号和服务槽均为 −1。物品 2681927 的说明要求在购买时选择期限和服务，价格随选择变化。[目录记录](../../../protocol/patterns/data/traces/a21-cera-shop-content-20260909.md)也将其归为标题行。未实测客户端如何呈现该行。
+
+**CurrentImplementation**。其后有 8 个服务槽（0–7），各有 7 天和 30 天两个独立正商品号。16 条均可报价。使用 cera-no16.4 复跑 CeraShopPurchaseTests.All_eight_services_purchase_and_renew_without_inventory_items 通过，覆盖 7 天全选购买、30 天续期及账号权益 580–587。首行 2,000 不能作为全选成交价。
+
 ## 新增支持
 
 - **装扮 24 行**。295516–295527、455192–455203。dev 内联 `[avatar select ability]` 分别为完整的 0–2、0–3 属性后跟单独的 3、4。仅在连续、从零起的完整属性序列后忽略这个孤立的下一序号，不能选择它。技能、共享表、重复项和半条属性仍按原规则检查。内容可由 PvfProbe dump 物品 2688214、2740837 对应 equ 复核。此容错是 CurrentImplementation，客户端展示待验。
