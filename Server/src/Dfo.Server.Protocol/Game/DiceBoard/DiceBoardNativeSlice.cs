@@ -95,13 +95,13 @@ internal sealed class DiceBoardNativeCommandHandler(ISelectedSessionDomainServic
         var action = input.MessageType switch
         {
             ClientMessageType.GameDiceBoardInfo => DiceBoardAction.Show,
-            ClientMessageType.GameDiceBoardRoll => DiceBoardAction.NativeRoll,
+            ClientMessageType.GameDiceBoardRoll => DiceBoardAction.Roll,
             ClientMessageType.GameDiceBoardExit => DiceBoardAction.Leave,
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
         var work = new CommandWorkUnitDeclaration("DiceBoard", [new(session, connection, input.Metadata)]);
         var result = await units.WriteAsync(execution, work,
-            (_, token) => game.PlayAsync(session, action, null, token), ct).ConfigureAwait(false);
+            (_, token) => game.PlayAsync(session, action, token), ct).ConfigureAwait(false);
         if (action == DiceBoardAction.Leave) return result.Status == DiceBoardStatus.Left;
 
         var type = action == DiceBoardAction.Show ? ServerMessageType.GameDiceBoardInfo : ServerMessageType.GameDiceBoardRoll;

@@ -66,8 +66,7 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         if (action == HugePumpkinAction.Status || (action == HugePumpkinAction.Hit && hp == 0))
             return current;
 
-        var hit = action == HugePumpkinAction.Hit;
-        var exchange = rules.ExchangeFor(action);
+        var exchange = rules.HitExchange;
         var carried = await inventory.FindCarriedItemsAsync(session.CharacterId, exchange.CostItemId, ct);
         var item = carried?.FirstOrDefault(x => x.Count > 0 && x.BusinessSlot is not null && !x.Snapshot.Lifetime.IsExpired(now));
         if (item?.BusinessSlot is not { } slot)
@@ -79,8 +78,6 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         var title = season.Configuration.Title;
         var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
             [exchange.Reward], title, ct, mailOverflow: true);
-        if (!hit)
-            return current with { Outcome = HugePumpkinOutcome.Traded, Debit = debit.Debits.Single(), Delivery = reward };
 
         var (remaining, stageReward) = rules.ApplyHit(hp, season.Rules);
         if (stageReward is { } grant)

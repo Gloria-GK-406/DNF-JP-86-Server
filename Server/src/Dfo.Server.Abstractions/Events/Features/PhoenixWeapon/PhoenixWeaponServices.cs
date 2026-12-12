@@ -7,11 +7,6 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Events;
 
-public enum PhoenixWeaponAction { Status, Reinforce, MakePermanent, Exchange }
-
-public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
-    bool ClearSlot = false);
-
 public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears,
     uint ClaimedLevels, uint ClaimedClears, PhoenixUpgradeRewardState UpgradeReward);
 
@@ -60,8 +55,6 @@ public interface IPhoenixWeaponDomainService
     ValueTask<PhoenixPermanentResult> RedeemPermanentAsync(SelectedSessionIdentity session, BusinessSlot target,
         BusinessSlot voucher, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> ExchangeRequiemAsync(SelectedSessionIdentity session, BusinessSlot target, DateTimeOffset now, CancellationToken ct);
-    ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
-        DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct);
 }
 

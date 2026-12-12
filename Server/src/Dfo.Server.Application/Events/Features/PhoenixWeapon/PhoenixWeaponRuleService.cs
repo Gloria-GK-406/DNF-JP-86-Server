@@ -15,9 +15,7 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
     IPackageOpeningDefinitionSource packages, IDungeonDefinitionSource dungeons)
 {
     private const int ClaimLevel = 20;
-    private const int ReinforcementLevel = 30;
     private const byte ExchangeLevel = 15;
-    private const int ReinforcementStep = 3;
     private const int ClearsPerReinforcement = 3;
     internal const int DailyLimit = 15;
     private const int MaxClears = 99;
@@ -45,13 +43,6 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
         progress.Permanent && weapon.ReinforcementLevel == ExchangeLevel;
 
     internal bool CanProgress(int level) => level >= ClaimLevel;
-
-    internal int ReinforcementsAvailable(PhoenixWeaponProgress progress) =>
-        progress.Clears / ClearsPerReinforcement - progress.Reinforcements;
-
-    internal byte? NextReinforcement(int level, PhoenixWeaponProgress progress, ItemSnapshot weapon) =>
-        level >= ReinforcementLevel && ReinforcementsAvailable(progress) > 0 && weapon.ReinforcementLevel < ExchangeLevel
-            ? (byte)Math.Min(ExchangeLevel, weapon.ReinforcementLevel + ReinforcementStep) : null;
 
     internal bool CountsTowardProgress(DungeonClearSettled clear) =>
         CanProgress(clear.SettlementLevel) && clear is { IsOrdinaryClear: true, ConsumesFatigue: true, Participated: true };

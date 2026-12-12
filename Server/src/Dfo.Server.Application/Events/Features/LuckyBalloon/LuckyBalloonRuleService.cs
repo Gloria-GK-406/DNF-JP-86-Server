@@ -42,9 +42,6 @@ public sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons, I
 
     internal bool OwnsBox(int itemId) => itemId == BoxItemId;
 
-    internal ItemReference? SelectCarriedBox(IReadOnlyList<ItemReference>? boxes, DateTimeOffset at) =>
-        boxes?.FirstOrDefault(item => item.BusinessSlot.HasValue && IsUsableBox(item, at));
-
     internal bool IsUsableBox(ItemReference item, DateTimeOffset at) =>
         item.IsPile && item.Count > 0 && !item.Snapshot.Lifetime.IsExpired(at);
 

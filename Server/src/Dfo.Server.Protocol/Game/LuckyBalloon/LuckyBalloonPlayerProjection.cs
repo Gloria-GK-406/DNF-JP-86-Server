@@ -1,47 +1,20 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Protocol.Game.LuckyBalloon;
 
 namespace Dfo.Server.Protocol.Game.LuckyBalloon;
 
 internal static class LuckyBalloonPlayerProjection
 {
-    internal static bool TryParseChat(ReadOnlySpan<byte> text, out LuckyBalloonAction action, out bool openWindow)
-    {
-        openWindow = text.SequenceEqual("!balloon ui"u8);
-        action = new(LuckyBalloonActionKind.Status);
-        if (openWindow || text.SequenceEqual("!balloon"u8)) return true;
-        if (text.SequenceEqual("!balloon box"u8))
-        {
-            action = new(LuckyBalloonActionKind.OpenBox);
-            return true;
-        }
-        if (text.SequenceEqual("!balloon reset"u8))
-        {
-            action = new(LuckyBalloonActionKind.Reset);
-            return true;
-        }
-        if (text.Length != 10 || !text.StartsWith("!balloon "u8) || text[^1] is < (byte)'1' or > (byte)'4')
-            return false;
-        action = new(LuckyBalloonActionKind.Throw, text[^1] - '1');
-        return true;
-    }
-
     internal static bool Succeeded(LuckyBalloonResult result) =>
-        result.Outcome is LuckyBalloonOutcome.Status or LuckyBalloonOutcome.Hit or LuckyBalloonOutcome.Reset;
+        result.Outcome is LuckyBalloonOutcome.Hit or LuckyBalloonOutcome.Reset;
 
-    internal static GameExplicitMessageDelivery Compose(LuckyBalloonResult result, bool nativeAck = false, bool openWindow = false)
+    internal static GameExplicitMessageDelivery Compose(LuckyBalloonResult result)
     {
         var messages = new List<IGameServerMessage>();
-        if (nativeAck)
-            messages.Add(new LuckyBalloonAck(Succeeded(result), result.Outcome == LuckyBalloonOutcome.Hit && result.State is { Complete: true }));
+        messages.Add(new LuckyBalloonAck(Succeeded(result), result.Outcome == LuckyBalloonOutcome.Hit && result.State is { Complete: true }));
         if (result.Inventory is { } inventory)
             messages.AddRange(GameInventoryDelivery.Notifications(inventory));
-        if (result.State is { } state)
-        {
-            if (openWindow) messages.Add(new LuckyBalloonDartState(0, state.Darts[0]));
-            messages.Add(new LuckyBalloonBoardMessage(state));
-        }
+        if (result.State is { } state) messages.Add(new LuckyBalloonBoardMessage(state));
         messages.Add(new GameServerNoticeMessage(Describe(result), GameServerNoticeModes.ChatLine));
         return new(messages, []);
     }
@@ -50,7 +23,6 @@ internal static class LuckyBalloonPlayerProjection
     {
         var message = result.Outcome switch
         {
-            LuckyBalloonOutcome.Status => "右键使用飞镖礼盒，或输入 !balloon box；输入 !balloon 1 至 4 投镖，!balloon reset 重置。",
             LuckyBalloonOutcome.Hit => $"打破 {result.Popped} 个气球。"
                 + (result.RewardedColors > 0 ? $"完成 {result.RewardedColors} 色，奖励已寄送。" : ""),
             LuckyBalloonOutcome.Reset => "气球盘已重置。",

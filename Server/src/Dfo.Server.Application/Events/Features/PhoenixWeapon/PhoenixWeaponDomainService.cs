@@ -264,73 +264,6 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         return true;
     }
 
-    public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
-        DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
-    {
-        if (!CanOperateInTown(session))
-            return new("请在城镇空闲时操作凤凰武器。");
-
-        if (action != PhoenixWeaponAction.Status)
-            await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
-        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
-            return new("凤凰武器活动当前未开放。");
-
-        var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
-        if (saved is not null && saved.Character != session.CharacterId)
-            return new("本账号的凤凰武器已绑定本期另一位角色，请切换至领取角色。");
-        if (saved is null)
-        {
-            var recipient = await progress.ReadStarterRecipientAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
-            return new(recipient == session.CharacterId ? "请查收邮箱并开启本期的不死鸟武器礼盒。"
-                : recipient is null ? "请重新进入游戏领取本期不死鸟武器礼盒。"
-                : "本期不死鸟武器礼盒已发给本账号另一位角色。");
-        }
-
-        var character = characters.Get(session.CharacterId);
-        var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
-        if (!rules.CanProgress(level))
-            return new("凤凰武器已登记，20 级起可累计推荐地下城通关。");
-        if (action == PhoenixWeaponAction.Status)
-            return new(Describe(configuration, saved, now));
-        if (saved.Exchanged) return new("本期已寄送镇魂武器礼盒。");
-
-        var piece = await equipment.Of(session.CharacterId).FindAsync(saved.WeaponIdentity.Value, ct).ConfigureAwait(false);
-        if (piece is null || piece.Reference.BusinessSlot is not { Space: BusinessInventorySpace.CarriedEquipment } slot)
-            return new("请领取附件，并将登记的凤凰武器卸到随身装备栏。");
-        var held = await piece.ReadAsync(ct).ConfigureAwait(false);
-        if (!rules.IsRegistered(held.Snapshot, saved, now) || held.Snapshot.EquipmentLockId != 0 || held.Snapshot.SortLockFlag != 0)
-            return new("凤凰武器不匹配、已到期或已锁定。");
-
-        switch (action)
-        {
-            case PhoenixWeaponAction.Reinforce:
-                if (rules.NextReinforcement(level, saved, held.Snapshot) is not { } next)
-                    return new("强化需达到 30 级、每次消耗三次有效通关的强化资格，最高 +15。");
-                if (targetReinforcement != next) return new($"当前强化为 +{held.Snapshot.ReinforcementLevel}，下一档请输入 !phoenix upgrade {next}。");
-                var reinforced = await piece.SetReinforcementLevelAsync(next, ct).ConfigureAwait(false);
-                await ObserveUpgradeRewardAsync(session.AccountId, session.CharacterId, reinforced.Snapshot,
-                    Math.Max(held.Snapshot.ReinforcementLevel, reinforced.Snapshot.ReinforcementLevel), now, ct).ConfigureAwait(false);
-                await SaveAsync(configuration, session.AccountId, saved with { Reinforcements = saved.Reinforcements + 1 }, ct)
-                    .ConfigureAwait(false);
-                return new($"凤凰武器已强化至 +{next}。", slot, reinforced.Snapshot);
-
-            case PhoenixWeaponAction.MakePermanent:
-                if (!rules.CanMakePermanent(configuration, saved))
-                    return new($"永久化需要累计 {rules.PermanentClearThreshold(configuration)} 次有效通关，且每把武器只能转换一次。");
-                var permanent = await MakePermanentAsync(configuration, session.AccountId, saved, piece, ct).ConfigureAwait(false);
-                return new("凤凰武器已永久化，原强化和打造保留。", slot, permanent, ClearSlot: true);
-
-            case PhoenixWeaponAction.Exchange:
-                if (!rules.CanExchange(saved, held.Snapshot))
-                    return new("兑换需要 +15 的永久凤凰武器。请确认武器已卸下。");
-                await DeliverRequiemAsync(configuration, session, saved, piece, ct).ConfigureAwait(false);
-                return new("已使用凤凰武器兑换 +12 镇魂武器礼盒，请查收邮件。", slot, ClearSlot: true);
-
-            default:
-                return new("请用 !phoenix 查看操作。");
-        }
-    }
-
     public async ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
         var (account, character, level, now) = (clear.Account, clear.Character, clear.SettlementLevel, clear.SettledAt);
@@ -361,15 +294,6 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     private bool CanOperateInTown(SelectedSessionIdentity session) =>
         sessions.IsInWorld(session) && runtime.StandingOf(session) is not null
         && activities.Of(session) == CharacterActivity.None;
-
-    private string Describe(EventConfiguration configuration, PhoenixWeaponProgress saved, DateTimeOffset now) => saved switch
-    {
-        { Exchanged: true } => "本期镇魂武器礼盒已寄出。",
-        _ => $"凤凰武器累计 {saved.Clears}/{rules.PermanentClearThreshold(configuration)}，今日 {DailyClears(saved, now)}/{PhoenixWeaponRuleService.DailyLimit}，"
-            + $"可强化 {rules.ReinforcementsAvailable(saved)} 次。"
-            + (saved.Permanent ? "已永久化。!phoenix exchange 兑换镇魂礼盒。" : "!phoenix permanent 永久化。")
-            + " !phoenix upgrade 3 强化至 +3，后续输入下一档数值。",
-    };
 
     private ValueTask SaveAsync(EventConfiguration c, AccountId account, PhoenixWeaponProgress saved, CancellationToken ct) =>
         progress.SaveAsync(c.SeasonId, account, saved, ct);

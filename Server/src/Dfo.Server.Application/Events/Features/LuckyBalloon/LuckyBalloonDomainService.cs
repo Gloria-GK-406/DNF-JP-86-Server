@@ -31,16 +31,6 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
             ? drop : null;
     }
 
-    public async ValueTask<ItemUseApplication?> OpenCarriedBoxAsync(SelectedSessionIdentity player,
-        IEffectFootprintRecorder footprint, CancellationToken ct)
-    {
-        var boxes = await inventory.FindCarriedItemsAsync(player.CharacterId, rules.BoxItemId, ct).ConfigureAwait(false);
-        var item = rules.SelectCarriedBox(boxes, clock.GetUtcNow());
-        return item?.BusinessSlot is { } slot
-            ? await TryOpenBoxAsync(player, slot, item, footprint, ct).ConfigureAwait(false)
-            : null;
-    }
-
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
@@ -123,7 +113,6 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         var balances = rules.DartBalances(current, carried);
         var board = new LuckyBalloonBoard(account, season, current.Week, current.Resets);
         var state = rules.Snapshot(account, configuration, current, balances, board);
-        if (action.Kind == LuckyBalloonActionKind.Status) return new(LuckyBalloonOutcome.Status, state);
         if (action.Kind == LuckyBalloonActionKind.Reset)
         {
             if (!rules.CanReset(current, state))
