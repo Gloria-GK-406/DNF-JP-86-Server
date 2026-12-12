@@ -7,16 +7,16 @@ namespace Dfo.Server.Application.Events;
 public sealed class FatigueRewardRuleService(IItemPlacementRuleService placement)
 {
     // The A21 window loads its threshold and reward from the PVF, so the server keeps the same values.
-    internal const int RequiredFatigue = 80;
-    internal const int ItemId = 10089840;
-    internal const int Count = 1;
+    internal FatigueRewardRule Rule { get; } = new(80, 10089840, 1);
 
-    internal async ValueTask<string?> CheckAvailabilityAsync(CancellationToken ct)
+    internal async ValueTask<(FatigueRewardRule Rule, string? UnavailableReason)> ReadAvailableAsync(CancellationToken ct)
     {
-        var item = await placement.PlacementForAsync(ItemId, ct).ConfigureAwait(false);
+        var item = await placement.PlacementForAsync(Rule.ItemId, ct).ConfigureAwait(false);
         return item is not { WorldClass: ItemWorldClass.Interchangeable }
             || item.Destination.Space is BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot
-            ? "PVF 缺少可寄送的疲劳奖励物品。"
-            : null;
+            ? (Rule, "PVF 缺少可寄送的疲劳奖励物品。")
+            : (Rule, null);
     }
 }
+
+internal sealed record FatigueRewardRule(int RequiredFatigue, int ItemId, int Count);
