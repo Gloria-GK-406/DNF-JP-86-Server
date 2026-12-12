@@ -8,7 +8,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(9797, "dice-board",
-        new(0, "initial", false, "骰子棋盘", "骰子棋盘", "在城镇普通聊天输入 !dice 查看棋盘。", "", "", null, null)
+        new(0, "initial", false, "骰子棋盘", "骰子棋盘", "", "", "", null, null)
         { Parameters = DiceBoardRuleService.ConfigureParameters(null) }, SupportsNewSeason: true)
     {
         Calendar = [ManagedEventCalendarRow.Marker(NativeEventId), new()],
@@ -22,7 +22,7 @@ internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventPa
         declared[0],
         declared[1] with
         {
-            Description = $"{configuration.Description} 点击疲劳值上方的骰子图标，也可在城镇输入 !dice open。".Trim(),
+            Description = $"{configuration.Description} 点击疲劳值上方的骰子图标打开棋盘。".Trim(),
         },
     ];
 

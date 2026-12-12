@@ -18,17 +18,13 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
     private const int FirstPool = 490003475;
 
     internal static readonly TimeSpan OnlineSampleInterval = TimeSpan.FromSeconds(10);
-    private static readonly int[] Milestones = [900, 1800, 3600];
-    private static readonly int[] BaitAmounts = [15, 10, 5];
+    private static readonly ImmutableArray<int> Milestones = [900, 1800, 3600];
+    private static readonly ImmutableArray<int> BaitAmounts = [15, 10, 5];
     private static ImmutableArray<int> Baits { get; } = [490003446, 490003447, 490003448];
-    private static ImmutableArray<int> NativeBaits { get; } = [.. Baits, 490003449];
+    private static ImmutableArray<int> PondBaits { get; } = [.. Baits, 490003449];
     private static ImmutableArray<int> Catches { get; } = [490003474, 490003451, 490003452, 490003453, 490003454];
-    private static readonly int[][] CatchThresholds = [[25, 90, 100, 100, 100], [20, 60, 90, 100, 100], [15, 40, 70, 95, 100]];
 
-    internal bool Native => options.Native;
-    internal int MinimumLevel => options.MinimumLevel;
     internal bool MeetsLevel(int level) => level >= options.MinimumLevel;
-    internal bool IsChatTown(TownAreaKey? area) => area is { Instance: 0 } current && current.TownId == options.TownId;
     internal static bool IsPondArea(TownAreaKey? area) => area is
         { TownId: FishingTownNpcRuleService.TownId, AreaId: FishingTownNpcRuleService.AreaId, Instance: 0 };
 
@@ -40,13 +36,13 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
 
     internal static bool IsPondBaitSlot(BusinessSlot slot) => slot.Space.IsCarriedItemSpace();
 
-    internal bool CanSettlePond(FishingNativeDay state, DateTimeOffset now) =>
+    internal bool CanSettlePond(FishingDay state, DateTimeOffset now) =>
         state.LastCatch is not { } last || (now - last).TotalSeconds >= options.WaitSeconds;
 
     internal static ImmutableArray<ItemDeliveryGrant> StarterBait() =>
         [.. Baits.Select(item => new ItemDeliveryGrant(item, 1))];
 
-    internal static FishingNativeDay SampleOnline(FishingNativeDay state, string session, DateTimeOffset now)
+    internal static FishingDay SampleOnline(FishingDay state, string session, DateTimeOffset now)
     {
         if (state.Claimed >= Milestones.Length) return state;
         var seconds = now.ToUnixTimeSeconds();
@@ -61,7 +57,7 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
         };
     }
 
-    internal static FishingBaitView ProjectBait(FishingNativeDay state)
+    internal static FishingBaitView ProjectBait(FishingDay state)
     {
         if (state.Claimed >= Milestones.Length) return new(false, 0, -1);
         var start = state.Claimed == 0 ? 0 : Milestones[state.Claimed - 1];
@@ -69,29 +65,10 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
         return new(state.OnlineSeconds >= Milestones[state.Claimed], (uint)elapsed, (sbyte)state.Claimed);
     }
 
-    internal static (FishingNativeDay Next, ItemDeliveryGrant Reward)? PlanBaitClaim(FishingNativeDay state) =>
+    internal static (FishingDay Next, ItemDeliveryGrant Reward)? PlanBaitClaim(FishingDay state) =>
         ProjectBait(state).Ready
             ? (state with { Claimed = state.Claimed + 1 },
                 new(Baits[state.Claimed], BaitAmounts[state.Claimed]))
-            : null;
-
-    internal int WaitSeconds => options.WaitSeconds;
-    internal int ReelSeconds => options.ReelSeconds;
-    internal (DateTimeOffset Ready, DateTimeOffset Ends) ChatCastWindow(DateTimeOffset now)
-    {
-        var ready = now.AddSeconds(options.WaitSeconds);
-        return (ready, ready.AddSeconds(options.ReelSeconds));
-    }
-    internal int DailyAttempts => options.DailyAttempts;
-    internal bool CanCastToday(FishingDay state) => state.Attempts < options.DailyAttempts;
-    internal ItemDeliveryGrant DailyChatBait() => new(Baits[0], options.DailyBait);
-    internal static int? ChatBaitId(int tier) =>
-        tier >= 1 && tier <= Baits.Length ? Baits[tier - 1] : null;
-    internal static int ChatCatch(int tier, int roll) => Catches[Array.FindIndex(CatchThresholds[tier - 1], threshold => roll < threshold)];
-    internal static IReadOnlyList<int> ChatCatches => Catches;
-    internal (int Cost, ItemDeliveryGrant Reward)? PlanChatExchange(int tier) =>
-        tier is 2 or 3 && ChatBaitId(tier) is { } bait
-            ? (options.ExchangeCost * (tier - 1), new(bait, options.ExchangeBait))
             : null;
 
     private static bool IsUsablePondBait(ItemSnapshot bait, DateTimeOffset now) =>
@@ -102,16 +79,10 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
         DateTimeOffset now, CancellationToken ct)
     {
         if (!options.IsValid) return new("钓鱼参数超出允许范围。");
-        if (Native)
-        {
-            for (var tier = 0; tier < NativeBaits.Length; tier++)
-                if (await ReadPoolAsync(tier, ct).ConfigureAwait(false) is null)
-                    return new($"缺少或不支持钓鱼第 {tier + 1} 档奖池。");
-        }
-        var itemIds = Native
-            ? NativeBaits.Concat(Catches).Append(RareBag)
-            : Baits.Concat(Catches);
-        foreach (var id in itemIds)
+        for (var tier = 0; tier < PondBaits.Length; tier++)
+            if (await ReadPoolAsync(tier, ct).ConfigureAwait(false) is null)
+                return new($"缺少或不支持钓鱼第 {tier + 1} 档奖池。");
+        foreach (var id in PondBaits.Concat(Catches).Append(RareBag))
         {
             var placement = await placements.PlacementForAsync(id, ct);
             if (placement is null || placement.WorldClass != ItemWorldClass.Interchangeable
@@ -140,7 +111,7 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
     {
         if (!IsUsablePondBait(bait, now))
             return [];
-        var tier = NativeBaits.IndexOf(bait.ItemId);
+        var tier = PondBaits.IndexOf(bait.ItemId);
         if (tier < 0 || await ReadPoolAsync(tier, ct).ConfigureAwait(false) is not { } pool)
             return [];
 
@@ -151,26 +122,12 @@ internal sealed class FishingRuleService(FishingRuleOptions options, IPackageOpe
             .Select(reward => new ItemDeliveryGrant(reward.ItemId, reward.Count))];
     }
 
-    internal static string CatchName(int itemId) => itemId switch
-    {
-        490003474 => "易拉罐",
-        490003451 => "青花鱼",
-        490003452 => "黑鲷",
-        490003453 => "鲨鱼",
-        490003454 => "鲸鲨",
-        _ => throw new ArgumentOutOfRangeException(nameof(itemId)),
-    };
-
     private static bool Valid(OpeningRewardPool pool, Func<int, bool> known) =>
         pool is { Draws: 1, Job: null } && !pool.Choices.IsEmpty
         && pool.Choices.All(choice => choice.Weight > 0 && choice.Reward.Count == 1 && known(choice.Reward.ItemId));
 }
 
-internal sealed record FishingRuleOptions(int TownId, int MinimumLevel, int WaitSeconds, int ReelSeconds, int DailyBait,
-    int DailyAttempts, int ExchangeCost, int ExchangeBait, bool Native)
+internal sealed record FishingRuleOptions(int MinimumLevel, int WaitSeconds)
 {
-    internal bool IsValid => TownId is > 0 and < 255 && MinimumLevel is > 0 and <= 86
-        && WaitSeconds is >= 1 and <= 60 && ReelSeconds is >= 5 and <= 120
-        && DailyBait is >= 1 and <= 50 && DailyAttempts is >= 1 and <= 200
-        && ExchangeCost is >= 2 and <= 50 && ExchangeBait > 0 && ExchangeBait < ExchangeCost;
+    internal bool IsValid => MinimumLevel is > 0 and <= 86 && WaitSeconds is >= 1 and <= 60;
 }

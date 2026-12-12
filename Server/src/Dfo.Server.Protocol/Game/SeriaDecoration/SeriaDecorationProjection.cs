@@ -19,7 +19,7 @@ internal static class SeriaDecorationProjection
                     [new InventoryItemState(null, slot.Index, remaining)], at))
                 : GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, at));
         }
-        if (result.Outcome is SeriaDecorationOutcome.Viewed or SeriaDecorationOutcome.Decorated)
+        if (result.Outcome == SeriaDecorationOutcome.Decorated)
             frames.Add(new SeriaDecorationStage(checked((ushort)result.Stage)));
         return frames;
     }

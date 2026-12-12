@@ -39,7 +39,6 @@ internal sealed class FarmDomainService(IEventPersistence events, IEventManageme
         if (town.Find(player.CharacterId) is not { } member || member.Session != player
             || (member.Area.TownId != FarmEvent.TownId && !await placement.IsSeriaRoomAsync(member.Area.TownId, member.Area.AreaId, ct)))
             return new(FarmStatus.OutsideTown);
-        if (move.Action == FarmAction.Help) return new(FarmStatus.Help);
         if ((activities.Of(player) & (CharacterActivity.TradeAccepted | CharacterActivity.PrivateStall | CharacterActivity.ExpertStoreOfSession)) != 0)
             return new(FarmStatus.OutsideTown);
         var now = clock.GetUtcNow();

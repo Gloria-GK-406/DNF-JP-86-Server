@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
@@ -18,7 +17,7 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class DiceBoardWireTests
 {
     [PvfFact]
-    public async Task Town_chat_rolls_a_full_lap_and_pays_once_with_persistent_account_progress()
+    public async Task Native_board_rolls_a_full_lap_and_pays_once_with_persistent_account_progress()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -28,7 +27,7 @@ public sealed class DiceBoardWireTests
         using var observer = await server.EnterWorldAsync("dice-observer", "dice-other", "DiceOther", ct);
         await player.MoveToSharedAreaAsync(ct);
         await observer.MoveToSharedAreaAsync(ct);
-        Assert.Contains("Event closed", await ChatAsync(player, "!dice", ct));
+        Assert.Equal(Failure, await InfoAsync(player, ct));
         Assert.Empty(await server.QueryAsync("SELECT account_id FROM event_dice_board;", ct));
 
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
@@ -41,48 +40,44 @@ public sealed class DiceBoardWireTests
             await events.ChangeAsync(new EventChange(eventId, 1, "enable"), "fixture", clock.Now, ct);
         }));
 
-        var initial = await ChatAsync(player, "!dice", ct);
-        Assert.Contains("Board: S", initial);
-        Assert.Contains("spot 0/27 | laps 0 | rolls 2", initial);
-        Assert.Contains("Turn expired", await ChatAsync(player, "!dice roll wrong", ct));
+        Assert.Equal(new byte[] { 1, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, await InfoAsync(player, ct));
 
-        var firstCommand = RollCommand(initial);
-        var current = await ChatAsync(player, firstCommand, ct);
-        Assert.Contains("Rolled", current);
-        var landedOnRollAgain = current.Contains("spot 7/27", StringComparison.Ordinal);
+        var first = await RollAsync(player, ct);
+        Assert.Equal(1, first[0]);
+        var landedOnRollAgain = (first[1] + first[2]) % 28 == 7;
         var remaining = landedOnRollAgain ? 2 : 1;
-        Assert.Equal(landedOnRollAgain, current.Contains("Extra roll +1", StringComparison.Ordinal));
-        Assert.Contains($"rolls {remaining}", current);
-        var sequence = player.LastOutboundSequence;
-        var frameCount = player.Frames.Count();
-        await SendAsync(player, firstCommand, ct, sequence);
-        await player.FenceAsync(ct);
-        Assert.DoesNotContain(player.Frames.Skip(frameCount), IsDiceLine);
-        Assert.Contains("Turn expired", await ChatAsync(player, firstCommand, ct));
-        Assert.Contains("Board closed", await ChatAsync(player, "!dice leave", ct));
-        current = await ChatAsync(player, "!dice", ct);
-        Assert.DoesNotContain("+ bonus", current);
-        Assert.Contains($"rolls {remaining}", current);
+        Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(first.AsSpan(3)));
+        var line = await DiceLineAsync(player, ct);
+        Assert.Contains("Rolled", line);
+        Assert.Equal(landedOnRollAgain, line.Contains("Extra roll +1", StringComparison.Ordinal));
+        await player.SendAsync(0x0282, [], ct);
+        var current = await InfoAsync(player, ct);
+        Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(current.AsSpan(5)));
 
         var fatigue = server.Services.GetRequiredService<ICharacterFatigueDomainService>();
         var character = new CharacterId(player.WireUserId);
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
             () => fatigue.SpendAsync(character, 90, ct)));
-        current = await ChatAsync(player, "!dice", ct);
-        Assert.Contains($"rolls {remaining + 6}", current);
+        Assert.Equal(remaining + 6, BinaryPrimitives.ReadUInt16LittleEndian((await InfoAsync(player, ct)).AsSpan(5)));
         var paidLaps = 0;
-        for (var attempt = 0; attempt < 64; attempt++)
+        var exhausted = false;
+        for (var attempt = 0; attempt < 64 && !exhausted; attempt++)
         {
-            var command = RollCommand(current);
-            current = await ChatAsync(player, command, ct);
-            if (current.Contains("No rolls", StringComparison.Ordinal)) break;
-            Assert.Contains("Rolled", current);
-            if (!current.Contains("Lap completed", StringComparison.Ordinal)) continue;
-            paidLaps++;
-            Assert.Contains("Mailed 310 gold", current);
-            Assert.Contains("Turn expired", await ChatAsync(player, command, ct));
+            var roll = await RollAsync(player, ct);
+            if (roll.SequenceEqual(Failure))
+            {
+                exhausted = true;
+                break;
+            }
+            line = await DiceLineAsync(player, ct);
+            Assert.Contains("Rolled", line);
+            var laps = (int)BinaryPrimitives.ReadUInt32LittleEndian(roll.AsSpan(5));
+            Assert.Equal(laps > paidLaps, line.Contains("Lap completed", StringComparison.Ordinal));
+            if (laps == paidLaps) continue;
+            paidLaps = laps;
+            Assert.Contains("Mailed 310 gold", line);
         }
-        Assert.Contains("No rolls", current);
+        Assert.True(exhausted);
         Assert.True(paidLaps >= 1);
         var totals = Assert.Single(await server.QueryAsync("""
             SELECT COUNT(*), SUM(a.gold_amount), MAX(m.receiver_character_id)
@@ -90,13 +85,16 @@ public sealed class DiceBoardWireTests
             WHERE m.delivery_key LIKE 'dice-board:%';
             """, ct));
         Assert.Equal(new object[] { (long)paidLaps, (long)paidLaps * 310, (long)character.Value }, totals);
+        current = await InfoAsync(player, ct);
+        Assert.Equal(paidLaps, BinaryPrimitives.ReadUInt16LittleEndian(current.AsSpan(1)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(current.AsSpan(5)));
+        var position = BinaryPrimitives.ReadUInt16LittleEndian(current.AsSpan(7));
 
-        await SendAsync(player, "ordinary area chat", ct);
+        await player.SendAsync(0x0011, [3, 0, 0, 0, 0, 0, 0, .. WireClient.DStrings("ordinary area chat")], ct);
         await observer.ReadUntilAsync(f => f.Is(0, 0x000C) && f.Body.Length >= 8 && f.Body[8..].SequenceEqual("ordinary area chat"u8), ct);
         Assert.DoesNotContain(observer.Frames, IsDiceLine);
-        Assert.Contains("spot 0/27 | laps 0 | rolls 2", await ChatAsync(observer, "!dice", ct));
+        Assert.Equal(new byte[] { 1, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, await InfoAsync(observer, ct));
 
-        var fields = current.Split(" | ", StringSplitOptions.None);
         var (mId, ticket) = await server.IssueTicketAsync("dice", ct);
         using var second = await server.ConnectAsync("dice-same-account", ct);
         await second.LoginAsync(mId, ticket, ct);
@@ -104,12 +102,16 @@ public sealed class DiceBoardWireTests
         await second.SelectCharacterAsync(ct, rosterIndex: 1);
         await second.MoveToSharedAreaAsync(ct);
         Assert.NotEqual(player.WireUserId, second.WireUserId);
-        Assert.Contains($"{fields[1]} | laps {paidLaps} | rolls 0", await ChatAsync(second, "!dice", ct));
+        var shared = await InfoAsync(second, ct);
+        Assert.Equal(paidLaps, BinaryPrimitives.ReadUInt16LittleEndian(shared.AsSpan(1)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(shared.AsSpan(5)));
+        Assert.Equal(position, BinaryPrimitives.ReadUInt16LittleEndian(shared.AsSpan(7)));
 
         clock.Now = clock.Now.AddMinutes(1);
-        var reset = await ChatAsync(second, "!dice", ct);
-        Assert.Contains($"{fields[1]} | laps {paidLaps} | rolls 2", reset);
-        Assert.Contains("Turn expired", await ChatAsync(second, RollCommand(current), ct));
+        var reset = await InfoAsync(second, ct);
+        Assert.Equal(paidLaps, BinaryPrimitives.ReadUInt16LittleEndian(reset.AsSpan(1)));
+        Assert.Equal(2, BinaryPrimitives.ReadUInt16LittleEndian(reset.AsSpan(5)));
+        Assert.Equal(position, BinaryPrimitives.ReadUInt16LittleEndian(reset.AsSpan(7)));
 
         var sessions = server.Services.GetRequiredService<ISelectedSessionDomainService>();
         var online = server.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
@@ -119,7 +121,7 @@ public sealed class DiceBoardWireTests
             Assert.NotNull(online.LeaveTown(selected, TownAreaDepartureReason.DungeonSelection));
             return Task.CompletedTask;
         });
-        Assert.Contains("Enter town", await ChatAsync(second, RollCommand(reset), ct));
+        Assert.Equal(Failure, await RollAsync(second, ct));
     }
 
     [PvfFact]
@@ -144,13 +146,10 @@ public sealed class DiceBoardWireTests
         await player.MoveToSharedAreaAsync(ct);
         var calendar = Assert.Single(player.Frames, frame => frame.Is(0, 0x006C)
             && frame.Body.IndexOf("Native Dice Board"u8) >= 0);
-        Assert.True(calendar.Body.IndexOf("!dice open"u8) >= 0);
         // Identity-only EVENT_INFO row: id 145, reserved/dstring lengths and detail flag all zero.
         Assert.True(calendar.Body.IndexOf(new byte[] { 0x91, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) >= 0);
 
-        await SendAsync(player, "!dice open", ct);
-        var opened = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
-        Assert.Equal(new byte[] { 1, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, opened.Body.ToArray());
+        Assert.Equal(new byte[] { 1, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, await InfoAsync(player, ct));
 
         var sessions = server.Services.GetRequiredService<ISelectedSessionDomainService>();
         var store = server.Services.GetRequiredService<IDiceBoardPersistence>();
@@ -195,9 +194,7 @@ public sealed class DiceBoardWireTests
         var reopened = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
         Assert.Equal(position, BinaryPrimitives.ReadUInt16LittleEndian(reopened.Body[7..]));
         Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(reopened.Body[13..]));
-        var view = await ChatAsync(player, "!dice", ct);
-        Assert.Contains($"spot {position}/27 | laps 2 | rolls {remaining}", view);
-        Assert.DoesNotContain("+ bonus", view);
+        Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(reopened.Body[5..]));
         var mail = Assert.Single(await server.QueryAsync("""
             SELECT a.gold_amount, m.receiver_character_id FROM mailbox_messages m
             JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'dice-board:%';
@@ -205,24 +202,26 @@ public sealed class DiceBoardWireTests
         Assert.Equal(new object[] { 310L, (long)player.WireUserId }, mail);
     }
 
-    private static string RollCommand(string line)
+    private static readonly byte[] Failure = [0, 9];
+
+    private static async Task<byte[]> InfoAsync(WireClient client, CancellationToken ct)
     {
-        var match = Regex.Match(line, @"!dice roll [0-9]+\.[0-9]+\.[0-9]+$");
-        Assert.True(match.Success, line);
-        return match.Value;
+        await client.SendAsync(0x0276, [], ct);
+        return (await client.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct)).Body.ToArray();
     }
 
-    private static async Task<string> ChatAsync(WireClient client, string text, CancellationToken ct)
+    private static async Task<byte[]> RollAsync(WireClient client, CancellationToken ct)
     {
-        await SendAsync(client, text, ct);
-        return Encoding.ASCII.GetString((await client.ReadUntilAsync(IsDiceLine, ct)).Body[8..]);
+        await client.SendAsync(0x0277, [2], ct);
+        return (await client.ReadUntilAsync(frame => frame.Is(1, 0x0277), ct)).Body.ToArray();
     }
 
-    private static Task SendAsync(WireClient client, string text, CancellationToken ct, ushort? replay = null) =>
-        client.SendAsync(0x0011, [3, 0, 0, 0, 0, 0, 0, .. WireClient.DStrings(text)], ct, replaySequence: replay);
+    private static async Task<string> DiceLineAsync(WireClient client, CancellationToken ct) =>
+        Encoding.UTF8.GetString((await client.ReadUntilAsync(IsDiceLine, ct)).Body[5..]);
 
+    // The roll summary is a chat-line notice sent only to the roller.
     private static bool IsDiceLine(WireFrame frame) =>
-        frame.Is(0, 0x000C) && frame.Body.Length >= 14 && frame.Body[8..].StartsWith("[Dice]"u8);
+        frame.Is(0, 0x01F7) && frame.Body.Length > 5 && frame.Body[5..].StartsWith("[Dice]"u8);
 
     private sealed class DiceClock : TimeProvider
     {

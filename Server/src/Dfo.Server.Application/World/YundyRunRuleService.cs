@@ -17,7 +17,6 @@ internal abstract record YundyRunReportDecision
     internal sealed record Settlement(YundyRunReward? Reward) : YundyRunReportDecision;
 }
 
-internal sealed record YundyRunExchangeOffer(int ItemId, int ShopId, int NpcId);
 
 internal sealed class YundyRunRuleService(YundyRunOptions options, IEntryPlacementRuleService placement)
 {
@@ -78,7 +77,4 @@ internal sealed class YundyRunRuleService(YundyRunOptions options, IEntryPlaceme
             ? new(YundyRun.RewardItemId, awarded, now + RewardMailLifetime)
             : null);
     }
-
-    public YundyRunExchangeOffer? ExchangeOffer(int offer) =>
-        offer is >= 1 and <= 5 ? new(490003400 + offer, YundyRun.ShopId, YundyRun.ShopNpcId) : null;
 }

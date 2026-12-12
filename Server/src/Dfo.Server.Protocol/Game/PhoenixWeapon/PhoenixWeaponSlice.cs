@@ -67,7 +67,6 @@ internal static class PhoenixWeaponRegistration
 {
     internal static void AddPhoenixWeaponSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<PhoenixWeaponChatEntry>();
         services.AddGameCmdMessageDecoder<PhoenixLevelRewardDecoder>(ClientMessageType.GamePhoenixLevelReward);
         services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
         services.AddGameCmdMessageDecoder<PhoenixPermanentDecoder>(ClientMessageType.GamePhoenixPermanent);

@@ -23,7 +23,7 @@ public interface IPhantomAnvilProgress
     ValueTask<bool> TryRecordAsync(AccountId account, string season, string key, int value, CancellationToken ct);
 }
 
-public enum PhantomAnvilAction { View, Weapon, Daily, Upgrade, NativeWeapon, NativeDaily }
+public enum PhantomAnvilAction { Weapon, Daily, Upgrade }
 
 public static class PhantomAnvilClient
 {
@@ -38,12 +38,11 @@ public sealed record PhantomAnvilClaimState(bool WeaponClaimed, bool DailyClaime
 public enum PhantomAnvilOutcome
 {
     Closed, NotInTown, ChooseWeapon, WeaponGranted, AlreadyClaimed, DailyGranted, WeaponUnavailable,
-    WeaponLocked, Maximum, Quote, StaleQuote, InsufficientHammers, Succeeded, Failed,
+    WeaponLocked, Maximum, StaleQuote, InsufficientHammers, Succeeded, Failed,
 }
 
 public sealed record PhantomAnvilResult(PhantomAnvilOutcome Outcome, int Level = 0, int Hammers = 0,
-    int Cost = 0, int FailureWeight = 0, IReadOnlyList<int>? WeaponChoices = null, ItemDeliveryGrant? Mailed = null,
-    IReadOnlyList<MaterialDebit>? Debits = null, BusinessSlot? EquipmentSlot = null, ItemSnapshot? Equipment = null);
+    int Cost = 0, ItemDeliveryGrant? Mailed = null, IReadOnlyList<MaterialDebit>? Debits = null, ItemSnapshot? Equipment = null);
 
 public interface IPhantomAnvilDomainService
 {

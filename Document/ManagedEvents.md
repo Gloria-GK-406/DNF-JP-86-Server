@@ -25,7 +25,7 @@
 | `Definition.TownNpcsAwaitConfiguration` | 本活动及 `TownNpcsOpenWith` 中的活动都从未保存过 GM 配置时，框架不下发该活动的点位，保留 PVF 或客户端的原有显示 |
 | `Definition.TownNpcsOpenWith` | 共用同一 NPC 的其他活动 ID。点位只由本活动声明，其中任一活动开放时显示，任一活动变更都会刷新；引用的活动必须已登记 |
 | `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID，是服务端准入的唯一来源：内容服务经 `IContentGate.IsAvailableAsync` 查询，客户端定时行也从这里生成。每个 ID 只属于一个活动，宿主构建时校验；未被任何活动控制的内容始终开放。入场以外的查询（剩余次数、活动商店）用同一活动内任一受控内容代表，由内容所属规则服务提供 |
-| `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭。`Fallbacks` 可为表层指定同分节的另一个键，主键未配置时读取它 |
+| `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭 |
 | `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：按部署或参数从声明的日历行中选择，并改写说明或客户端设置；只对部分账号开放的活动（如网吧资格）用 `ShowsCalendarTo` 限定收到日历行的账号；城镇 NPC 的额外内容前提，以及从内容解析出的额外点位。会出现的客户端编号都在 `Calendar` 中声明，宿主构建时按声明校验归属 |
 | `ManagedEventEvidence` | 日历行、NPC 点位可选登记所依赖客户端信号的证据等级，等级定义见 [协议知识库](../protocol/README.md#证据等级)；未登记时为空 |
 
@@ -75,7 +75,6 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | NPC 商店准入 | 认领 | `AddNpcShopParticipant<TOwner>(npcIds, shopIds, admits)`，或实现 `INpcShopParticipant` | NPC ID 与商店 ID 各自全局唯一，重复登记在构建登记表时失败 | 准入判定；需要时声明拒绝过期请求 |
 | NPC 商店限购计数 | 认领 | `INpcShopCounterScope` | 按 NPC ID 唯一 | 改写计数键，例如按期次分开 |
 | NPC 商店替代货币 | 认领 | `INpcShopPriceContribution` | 按 NPC ID 与商店 ID 唯一 | 某种材料可由另一物品代付 |
-| 区域聊天指令 | 认领 | 实现 `IChatCommandParticipant`，在活动协议切片中 `AddChatCommand<T>()` | 指令词（行首第一个词，不区分大小写）全局唯一，重复登记在构建分派表时失败 | 截获阶段与指令处理；不属于本指令的写法返回 null，按普通聊天发送 |
 | 背包使用道具 | 认领 | 实现 `IStackableUseParticipant`，`AddStackableUseParticipant<T>()` | 按物品 ID 全局唯一，重复登记在构建登记表时失败 | 使用效果与扣除；需要额外帧时返回自己的 `ItemUseOutcome` 子类型 |
 | 道具使用结果帧 | 认领 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
 | 堆叠动作（CMD 0x0204） | 认领 | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
@@ -101,7 +100,7 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 副本首领通关 | 贡献 | 实现 `IDungeonBossClearHook`，`AddSingleton` 登记 | 按 `DungeonRunKind` 至多一个，种类集合见 [地下城玩法种类](DungeonRunKinds.md) | 该玩法种类的首领通关奖励，与击杀同事务提交或回滚 |
 | 选角入场 | 贡献 | 实现 `ISessionEntryParticipant`，按 `SessionEntrySlots` 选槽位登记 | 按槽位编排，见下文选角入场说明 | 登录记录、登录发放与寄信等入场写入；只展示的帧改用客户端参与者 |
 
-聊天指令只处理不带物品链接的区域聊天。截获阶段在登记处声明：`BeforeChecks` 在会话、长度与发送前检查之前，指令自己检查会话，目前只有勇士酷跑使用；`AfterChecks` 在这些检查之后。分派按去掉首尾空白后的第一个词查表，各指令再按自己的语法解析。
+活动不提供聊天文字指令。玩家操作只走客户端原生消息（NPC 菜单、活动窗口、道具使用等），聊天发送不为活动截获任何文字；以 `!` 开头的行按普通聊天发出。客户端没有原生入口的玩法不上线，不以聊天指令代替。
 
 背包使用道具先问物品的登记方，再走复活币、入场券、经验道具等主干道具。登记方返回的 `ItemUseOutcome` 由主干原样带到协议层，再交给同类型的结果帧登记方；主干不读取其内容。
 

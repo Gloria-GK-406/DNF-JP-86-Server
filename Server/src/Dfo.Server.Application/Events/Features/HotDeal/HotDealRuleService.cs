@@ -14,7 +14,6 @@ internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, I
     internal static TownNpcPlacement EntranceNpc { get; } = new(2, 2, new(1100, 190) { NpcId = EntranceNpcId }, FacesLeft: true);
 
     internal bool Enabled => settings.Offers.Count > 0;
-    internal bool NativePanelEnabled => Enabled && settings.NativePanelEnabled;
 
     internal static Settings ReadSettings(IConfiguration configuration)
     {
@@ -27,8 +26,7 @@ internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, I
                 throw new InvalidOperationException("HotDeal offers require distinct, non-overlapping windows and positive sale terms.");
         }
 
-        return new(configuration.GetValue<bool>("HotDeal:Enabled") ? Array.AsReadOnly(offers) : [],
-            configuration.GetValue<bool>("HotDeal:NativePanelEnabled"));
+        return new(configuration.GetValue<bool>("HotDeal:Enabled") ? Array.AsReadOnly(offers) : []);
     }
 
     internal HotDealSale? SaleAt(DateTimeOffset now, string activationId)
@@ -38,10 +36,10 @@ internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, I
 
         var slot = offer.StartsAt.ToUnixTimeSeconds();
         var terms = FormattableString.Invariant(
-            $"{activationId}/{slot}/{offer.EndsAt.ToUnixTimeSeconds()}/{offer.ItemId}/{offer.Quantity}/{offer.Hearts}/{offer.Gold}/{offer.Stock}");
+            $"{activationId}/{slot}/{offer.EndsAt.ToUnixTimeSeconds()}/{offer.ItemId}/{offer.Quantity}/{offer.Hearts}/{offer.Stock}");
         var code = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terms)))[..12];
         return new(activationId, slot, code, offer.EndsAt, offer.Name, new(offer.ItemId, offer.Quantity),
-            HeartItemId, offer.Hearts, offer.Gold, offer.Stock);
+            HeartItemId, offer.Hearts, offer.Stock);
     }
 
     internal bool OwnsShop(int npcId) => npcId == EntranceNpcId;
@@ -52,21 +50,21 @@ internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, I
         Enabled && (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId) is { } area
         && await towns.GetMapGeometryAsync(area.MapPath.Replace('\\', '/'), ct).ConfigureAwait(false) is { NpcPositions: not null };
 
-    internal sealed record Settings(IReadOnlyList<HotDealOffer> Offers, bool NativePanelEnabled);
+    internal sealed record Settings(IReadOnlyList<HotDealOffer> Offers);
 }
 
 internal sealed record HotDealOffer(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Name,
-    int ItemId, int Quantity, int Hearts, int Gold, int Stock)
+    int ItemId, int Quantity, int Hearts, int Stock)
 {
     internal bool IsOnSaleAt(DateTimeOffset now) => StartsAt <= now && now < EndsAt;
 
     internal bool IsValidAfter(HotDealOffer? previous) =>
         StartsAt > DateTimeOffset.UnixEpoch && EndsAt > StartsAt
         && StartsAt.Ticks % TimeSpan.TicksPerSecond == 0 && EndsAt.Ticks % TimeSpan.TicksPerSecond == 0
-        && ItemId > 0 && Quantity > 0 && Hearts > 0 && Stock > 0 && Gold > 0
+        && ItemId > 0 && Quantity > 0 && Hearts > 0 && Stock > 0
         && !string.IsNullOrWhiteSpace(Name) && Name.Length <= 40 && !Name.Any(char.IsControl)
         && (previous is null || previous.EndsAt <= StartsAt);
 }
 
 internal sealed record HotDealSale(string ActivationId, long Slot, string Code, DateTimeOffset EndsAt, string Name,
-    ItemDeliveryGrant Reward, int HeartItemId, int Hearts, int Gold, int Stock);
+    ItemDeliveryGrant Reward, int HeartItemId, int Hearts, int Stock);

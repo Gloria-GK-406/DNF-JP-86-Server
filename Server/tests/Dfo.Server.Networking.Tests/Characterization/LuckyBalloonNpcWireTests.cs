@@ -87,13 +87,9 @@ public sealed class LuckyBalloonNpcWireTests
         await player.SendAsync(0x002C, use, ct);
         Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
         await AssertBoxFeedbackAsync(beforeOpen, 2);
-        var chatText = "!balloon box"u8.ToArray();
-        var chat = new byte[11 + chatText.Length];
-        chat[0] = 3;
-        BinaryPrimitives.WriteInt32LittleEndian(chat.AsSpan(7), chatText.Length);
-        chatText.CopyTo(chat, 11);
         beforeOpen = player.Frames.Count();
-        await player.SendAsync(0x0011, chat, ct);
+        await player.SendAsync(0x002C, use, ct);
+        Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
         await AssertBoxFeedbackAsync(beforeOpen, 3);
         await player.SendAsync(0x0204, rightClick, ct);
         Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct)).Body[0]);

@@ -122,7 +122,6 @@ internal static class SlotMachineRegistration
 {
     internal static void AddSlotMachineSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<SlotMachineChat>();
         ClientMessageType[] types = [ClientMessageType.GameSlotMachineStart, ClientMessageType.GameSlotMachineExecute];
         services.AddProtocolCommandHandler<SlotMachineCommand, bool, SlotMachineCommandHandler>(
             [..types.Select(type => new ProtocolCommandMessageBinding(type, typeof(SlotMachineRequest)))]);

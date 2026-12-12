@@ -213,7 +213,6 @@ using Dfo.Server.Protocol.Game.TaggedIdReport;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Dfo.Server.Protocol.Game.PhantomAnvil;
 
 namespace Dfo.Server.Protocol;
 
@@ -500,7 +499,6 @@ public sealed class ProtocolModule : IServerModule
         services.AddCharacterMoodSlice();
         services.AddTownDisguiseSlice();
         services.AddSendChatSlice();
-        services.AddPhantomAnvilSlice();
         Dfo.Server.Protocol.Game.ServerBroadcast.ServerBroadcastRegistration.AddServerBroadcastSlice(services);
         services.AddOneToOneChatSlice();
         services.AddBlacklistSlice();

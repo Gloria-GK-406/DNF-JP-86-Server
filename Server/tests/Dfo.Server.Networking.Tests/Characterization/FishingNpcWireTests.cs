@@ -19,7 +19,6 @@ public sealed class FishingNpcWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = TimeProvider.System,
-            Settings = new Dictionary<string, string?> { ["Fishing:EnableTownNpc"] = "true" },
         }, ct);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var domainEvents = server.Services.GetRequiredService<IEventService>();

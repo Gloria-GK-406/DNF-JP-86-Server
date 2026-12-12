@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
@@ -215,15 +214,14 @@ public sealed class PhoenixWeaponPlayTests
     }
 
     [Fact]
-    public async Task Player_opens_starter_box_and_earns_requiem_box()
+    public async Task Player_opens_the_starter_box_and_counts_only_qualifying_clears()
     {
         await using var server = await StartPlayerAsync();
-        Assert.Contains("当前未开放", await server.PhoenixChatAsync("short"));
+        Assert.Empty(await server.PhoenixMailAsync());
         var ends = server.Now.AddDays(3);
         await ConfigureAsync(server, ends);
-        Assert.Contains("重新进入游戏", await server.PhoenixChatAsync());
+        Assert.Empty(await server.PhoenixMailAsync());
         await server.ReconnectPhoenixAsync();
-        Assert.Contains("请查收邮箱", await server.PhoenixChatAsync());
         var firstMail = Assert.Single(await server.PhoenixMailAsync());
         Assert.Equal(PhoenixStarterOpening.BoxItemId, Assert.IsType<MailAsset.Stackable>(Assert.Single(firstMail.Attachments).Asset).ItemId);
         await server.ClaimPhoenixMailAsync(firstMail);
@@ -244,52 +242,23 @@ public sealed class PhoenixWeaponPlayTests
         Assert.NotNull(starter.Snapshot.ItemUid);
         Assert.Equal(starter.Snapshot.ItemUid, (await server.FindPhoenixProgressAsync())?.WeaponIdentity);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Snapshot.Lifetime.Deadline);
-        Assert.Contains("需要累计", await server.PhoenixChatAsync("permanent"));
 
         await server.PhoenixClearAsync(repeat: true, cycle: true); // Registered weapon is in the carried equipment bag.
-        Assert.Contains("累计 1/3", await server.PhoenixChatAsync());
+        Assert.Equal((1, 1), await Clears());
         await server.MovePhoenixWeaponAsync(wear: true);
         await server.PhoenixClearAsync(consumesFatigue: false);
-        Assert.Contains("累计 1/3", await server.PhoenixChatAsync());
+        Assert.Equal((1, 1), await Clears());
         for (var i = 0; i < 16; i++) await server.PhoenixClearAsync(repeat: i == 0);
-        Assert.Contains("今日 15/15", await server.PhoenixChatAsync());
-        Assert.Contains("可强化 5 次", await server.PhoenixChatAsync());
+        Assert.Equal((15, 15), await Clears());
         server.Now = server.Now.AddDays(1);
         await server.PhoenixClearAsync();
-        Assert.Contains("今日 1/15", await server.PhoenixChatAsync());
-        Assert.Contains("卸到", await server.PhoenixChatAsync("permanent"));
-        await server.MovePhoenixWeaponAsync(wear: false);
+        Assert.Equal((16, 1), await Clears());
 
-        Assert.Contains("强化至 +3", await server.PhoenixChatAsync("upgrade 3"));
-        Assert.Contains("下一档", await server.PhoenixChatAsync("upgrade 3"));
-        Assert.Contains("可强化 4 次", await server.PhoenixChatAsync());
-        Assert.Contains("已永久化", await server.PhoenixChatAsync("permanent"));
-        Assert.Contains("只能转换一次", await server.PhoenixChatAsync("permanent"));
-        var permanent = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword + 1);
-        Assert.Equal(starter.Snapshot.ItemUid, permanent.Snapshot.ItemUid);
-        Assert.Equal(starter.Snapshot.InstanceValue, permanent.Snapshot.InstanceValue);
-        Assert.Equal(3, permanent.Snapshot.ReinforcementLevel);
-        Assert.True(permanent.Snapshot.Lifetime.IsPermanent);
-        Assert.Contains("需要 +15", await server.PhoenixChatAsync("exchange"));
-
-        await server.ReconnectPhoenixAsync();
-        Assert.Contains("可强化 4 次", await server.PhoenixChatAsync());
-        for (var level = 6; level <= 15; level += 3)
-            Assert.Contains($"强化至 +{level}", await server.PhoenixChatAsync($"upgrade {level}"));
-        Assert.Contains("请查收邮件", await server.PhoenixChatAsync("exchange"));
-        Assert.Contains("已寄送", await server.PhoenixChatAsync("exchange"));
-        var reward = Assert.Single(await server.PhoenixMailAsync(), mail => mail.Attachments.Any(
-            a => !a.Claimed && a.Asset is MailAsset.Stackable { ItemId: PhoenixWeaponEvent.RequiemBox, Count: 1 }));
-        await server.ClaimPhoenixMailAsync(reward);
-        Assert.Null(await server.FindPhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, permanent.Snapshot.ItemId));
-        await server.OpenPhoenixBoxAsync();
-        Assert.Equal(12, (await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, 101000027)).Snapshot.ReinforcementLevel);
-        Assert.Null(await server.FindPhoenixItemAsync(BusinessInventorySpace.Consumable, PhoenixWeaponEvent.RequiemBox));
-        Assert.Null(await server.FindPhoenixItemAsync(BusinessInventorySpace.QuickSlot, PhoenixWeaponEvent.RequiemBox));
-        await server.ReconnectPhoenixAsync();
-        Assert.Contains("已寄出", await server.PhoenixChatAsync());
-        server.Now = ends;
-        Assert.Contains("当前未开放", await server.PhoenixChatAsync());
+        async Task<(int Total, int Daily)> Clears()
+        {
+            var progress = Assert.IsType<PhoenixWeaponProgress>(await server.FindPhoenixProgressAsync());
+            return (progress.Clears, progress.DailyClears);
+        }
     }
 
     [Fact]
@@ -301,16 +270,13 @@ public sealed class PhoenixWeaponPlayTests
         await server.SetPhoenixRoleAsync(job: 1, level: 1);
         Assert.Empty(await server.PhoenixMailAsync());
         await server.ReconnectPhoenixAsync();
-        Assert.Contains("请查收邮箱", await server.PhoenixChatAsync("katana"));
         Assert.Single(await server.PhoenixMailAsync());
         Assert.Null(await server.FindPhoenixProgressAsync());
         await server.SelectOtherPhoenixCharacterAsync(throughEntry: true);
-        Assert.Contains("另一位角色", await server.PhoenixChatAsync());
         Assert.Empty(await server.PhoenixMailAsync());
         await server.ReconnectPhoenixAsync();
         Assert.Single(await server.PhoenixMailAsync());
         server.Now = ends;
-        Assert.Contains("当前未开放", await server.PhoenixChatAsync("permanent"));
         Assert.Empty(await server.PhoenixMailAsync());
     }
 
@@ -500,20 +466,6 @@ internal sealed partial class ManagedEventBaselineHost
             return;
         }
         session = GmTestPlayers.Publish(host, user, 1, 47, TownPort);
-    }
-
-    internal async Task<string> PhoenixChatAsync(string? action = null)
-    {
-        var text = Encoding.ASCII.GetBytes(action is null ? "!phoenix" : "!phoenix " + action);
-        var body = new byte[11 + text.Length];
-        body[0] = 3;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), text.Length);
-        text.CopyTo(body.AsSpan(11));
-        await DispatchPhoenixFrameAsync(0x0011, body);
-        var notice = Assert.Single(SelectedFrames, frame => frame[0] == 0
-            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x01F7);
-        Assert.Equal(2, notice[15]);
-        return Encoding.UTF8.GetString(notice.AsSpan(20));
     }
 
     internal async Task<(int Outcome, uint LevelMask)> ClaimPhoenixLevelAsync(int tier)

@@ -22,7 +22,6 @@ internal static class SendChatRegistration
         services.AddGameNotiMessageEncoder<NamedItemLinkChatLine, NamedItemLinkChatLineEncoder>();
         services.AddGameNotiMessageEncoder<ItemLinkMegaphone, ItemLinkMegaphoneEncoder>();
         services.AddNotificationHandler<ChatMessagePosted, ChatMessagePostedHandler>();
-        services.AddScoped<ChatCommands>();
         services.AddProtocolCommandHandler<GameSendChatCommand, bool, GameSendChatCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameSendChat, typeof(SendChatRequest)));
         services.AddProtocolCommandHandler<GameItemLinkChatCommand, bool, GameSendChatCommandHandler>(

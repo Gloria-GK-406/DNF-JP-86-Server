@@ -6,7 +6,7 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class SeriaDecorationRuleService(IItemPlacementDefinitionSource definitions, IItemPlacementRuleService placements)
+public sealed class SeriaDecorationRuleService(IItemPlacementDefinitionSource definitions)
 {
     private const int MaterialId = 10000075;
     private const int MaxStage = 9;
@@ -53,21 +53,13 @@ public sealed class SeriaDecorationRuleService(IItemPlacementDefinitionSource de
         progress.LastGrantDay >= day ? null : new(new(MaterialId, MaterialCount),
             progress with { Issued = Math.Min(MaxStage, progress.Issued + 1), LastGrantDay = day });
 
-    internal SeriaDecorationResult View(SeriaDecorationProgress progress) =>
-        new(SeriaDecorationOutcome.Viewed, progress.Stage, StageLimit: MaxStage);
-
-    internal (SeriaDecorationStep? Step, SeriaDecorationResult? Refusal) PlanStep(SeriaDecorationProgress progress, int? expectedStage)
+    internal (SeriaDecorationStep? Step, SeriaDecorationResult? Refusal) PlanStep(SeriaDecorationProgress progress)
     {
         if (progress.Stage == MaxStage) return (null, new(SeriaDecorationOutcome.Complete, progress.Stage));
-        if (expectedStage is { } expected && expected != progress.Stage)
-            return (null, new(SeriaDecorationOutcome.StaleStage, progress.Stage, StageLimit: MaxStage));
         if (progress.Stage >= progress.Issued) return (null, new(SeriaDecorationOutcome.MissingMaterial, progress.Stage));
         var nextStage = progress.Stage + 1;
         return (new(nextStage, nextStage == MaxStage), null);
     }
-
-    internal async ValueTask<BusinessInventorySpace?> MaterialSpaceAsync(CancellationToken ct) =>
-        (await placements.PlacementForAsync(MaterialId, ct).ConfigureAwait(false))?.Destination.Space;
 
     internal bool IsMaterial(ItemReference item, long deadline) =>
         item is { ItemId: MaterialId, IsPile: true, Count: >= MaterialCount } && !item.Snapshot.IsMirror

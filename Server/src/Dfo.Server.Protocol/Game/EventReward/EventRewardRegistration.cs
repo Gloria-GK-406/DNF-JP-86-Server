@@ -41,9 +41,9 @@ internal sealed class EventRewardDecoder : IGameMessageDecoder
 
         return (BinaryPrimitives.ReadUInt32LittleEndian(body[4..]), body.Length) switch
         {
-            (1, 12) => new EventRewardRequest(metadata, PhantomAnvilAction.NativeWeapon,
+            (1, 12) => new EventRewardRequest(metadata, PhantomAnvilAction.Weapon,
                 BinaryPrimitives.ReadInt32LittleEndian(body[8..])),
-            (2, 8) => new EventRewardRequest(metadata, PhantomAnvilAction.NativeDaily),
+            (2, 8) => new EventRewardRequest(metadata, PhantomAnvilAction.Daily),
             _ => new EventRewardRequest(metadata, null),
         };
     }

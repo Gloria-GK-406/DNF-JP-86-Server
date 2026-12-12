@@ -79,7 +79,7 @@ internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) :
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
         CancellationToken ct)
     {
-        if (context is not ManagedEventClientContext.Published || !hotDeals.CanUseNativePanel(context.Session)) return [];
+        if (context is not ManagedEventClientContext.Published || !hotDeals.CanShop(context.Session)) return [];
         return await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false) is { } quote
             ? [new(ManagedEventClientAnchor.PublishedAfterTown, [new HotDealAnnouncement(quote.ItemId, quote.Quantity)])]
             : [];
@@ -103,7 +103,6 @@ internal static class HotDealSliceRegistration
 {
     internal static void AddHotDealSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<HotDealChat>();
         const ClientMessageType request = ClientMessageType.GameHotDeal;
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();

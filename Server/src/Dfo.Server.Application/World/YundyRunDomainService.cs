@@ -12,8 +12,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IDailyDungeonEntryLedger entries,
     DungeonRunStore.YundyRunService runs, IItemDeliveryDomainService delivery,
-    IDailyResetRuleService days, TimeProvider clock, IContentGate gate,
-    INpcShopDomainService shops) : IYundyRunDomainService
+    IDailyResetRuleService days, TimeProvider clock, IContentGate gate) : IYundyRunDomainService
 {
     public async ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
@@ -78,11 +77,4 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
         }
         runs.StageSettlement(settlement.RunId, settlement.Expected, rewardSlots);
     }
-
-    public ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer,
-        IEffectFootprintRecorder footprint, CancellationToken ct) =>
-        rules.ExchangeOffer(offer) is { } shopOffer
-            ? shops.PurchaseAsync(session, shopOffer.ItemId, 1, shopOffer.ShopId, shopOffer.NpcId,
-                clock.GetUtcNow(), footprint, ct)
-            : ValueTask.FromResult(NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable));
 }

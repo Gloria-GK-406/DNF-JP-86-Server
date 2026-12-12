@@ -9,7 +9,7 @@ using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class FishingOnlineTask(FishingRuleService rules, ISelectedSessionSnapshotQuery online,
+internal sealed class FishingOnlineTask(ISelectedSessionSnapshotQuery online,
     IOnlineUserQueryDomainService users, IEventManagementDomainService events, IFishingDomainService fishing,
     ICommandWorkUnits units, ICommandProjections projections, TimeProvider clock) : IScheduledGameplayTask
 {
@@ -19,7 +19,7 @@ internal sealed class FishingOnlineTask(FishingRuleService rules, ISelectedSessi
         CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (!rules.Native || !await events.IsOpenAsync<FishingEvent>(now, ct).ConfigureAwait(false))
+        if (!await events.IsOpenAsync<FishingEvent>(now, ct).ConfigureAwait(false))
             return ScheduledTaskBusinessResult.Success;
         foreach (var session in online.Snapshot())
         {

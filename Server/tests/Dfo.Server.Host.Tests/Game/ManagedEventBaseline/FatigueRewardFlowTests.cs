@@ -17,7 +17,6 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.FatigueReward;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Mailbox;
-using Dfo.Server.Protocol.Game.SendChat;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,31 +26,32 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class FatigueRewardFlowTests
 {
     [Fact]
-    public async Task Native_hud_marker_is_sent_only_while_default_fatigue_reward_is_open()
+    public async Task Native_window_rows_follow_the_period_and_tolerate_stored_parameters()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(
             configureServices: ManagedEventBaselineHost.RegisterIsolatedSelection);
         await server.SeedPlayerAsync();
         var activity = Assert.Single((await server.ListAsGmAsync()).Entries, entry => entry.Type == "fatigue-reward");
         Assert.Equal(30523, activity.EventId);
+        Assert.Null(activity.Parameters);
         var configuration = new EventChange(activity.EventId, 0, "configure", activity.Title, activity.ShortName,
-            "", "", "", server.Now.AddMinutes(-1), server.Now.AddHours(1), Parameters(80, 10089840, 1));
+            "", "", "", server.Now.AddMinutes(-1), server.Now.AddHours(1));
+        using (var withParameters = await server.ChangeAsGmAsync(configuration with
+        {
+            Parameters = JsonSerializer.SerializeToElement(new { requiredFatigue = 80, itemId = 10089840, count = 1 }),
+        }))
+            Assert.Equal(HttpStatusCode.BadRequest, withParameters.StatusCode);
         await Change(configuration);
+        // Configurations saved while the rule was configurable keep their parameter JSON.
+        await server.StoreFatigueRewardParametersAsync("""{"requiredFatigue":2,"itemId":3033,"count":3}""");
         await Change(new(activity.EventId, 1, "enable"));
         await server.SelectCharacterAsync();
 
         Assert.Contains((156, false, ""), CalendarRows(server));
         Assert.Contains((30523, true, "fatigue use reward window/0/0"), CalendarRows(server));
+        Assert.Null(Assert.Single((await server.ListAsGmAsync()).Entries, entry => entry.Type == "fatigue-reward").Parameters);
 
-        await Change(configuration with { ExpectedRevision = 2, Parameters = Parameters(80, 10089840, 2) });
-        Assert.DoesNotContain(CalendarRows(server), row => row.Id == 156);
-        Assert.Contains((30523, true, ""), CalendarRows(server));
-
-        await Change(configuration with { ExpectedRevision = 3 });
-        Assert.Contains((156, false, ""), CalendarRows(server));
-        Assert.Contains((30523, true, "fatigue use reward window/0/0"), CalendarRows(server));
-
-        await Change(new(activity.EventId, 4, "disable"));
+        await Change(new(activity.EventId, 2, "disable"));
         Assert.DoesNotContain(CalendarRows(server), row => row.Id is 156 or 30523);
 
         async Task Change(EventChange change)
@@ -60,9 +60,6 @@ public sealed class FatigueRewardFlowTests
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
         }
-
-        static JsonElement Parameters(int requiredFatigue, int itemId, int count) =>
-            JsonSerializer.SerializeToElement(new { requiredFatigue, itemId, count });
     }
 
     private static (int Id, bool HasDetail, string LinkKey)[] CalendarRows(ManagedEventBaselineHost server)
@@ -95,7 +92,7 @@ public sealed class FatigueRewardFlowTests
     }
 
     [Fact]
-    public async Task Native_and_chat_share_the_dungeon_progress_and_one_account_claim_across_characters()
+    public async Task Dungeon_progress_and_one_account_claim_span_characters()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
@@ -105,7 +102,7 @@ public sealed class FatigueRewardFlowTests
         await server.SeedPlayerAsync();
         await server.SeedFatigueRewardRecipientAsync();
         await server.SpendForFatigueRewardAsync(1, 1); // A real debit before enable is outside this season.
-        await server.ConfigureFatigueRewardAsync(80, 10089840, 1);
+        await server.ConfigureFatigueRewardAsync();
         await server.SelectCharacterAsync();
         Assert.Contains(server.SelectedMessages.OfType<EventInformationMessage>().Single().Information,
             item => item.EventId == FatigueRewardEvent.Definition.EventId);
@@ -146,7 +143,6 @@ public sealed class FatigueRewardFlowTests
         Assert.Equal(new MailAsset.Stackable(10089840, 1), Assert.Single(await server.RewardMailAsync(49)));
         Assert.Empty(await server.RewardMailAsync(1));
         Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
-        Assert.Contains("今日已领取", await server.DispatchRewardChatAsync("!fatigue claim"));
         Assert.Single(await server.RewardMailAsync(49));
         Assert.DoesNotContain(await server.TownReturnAsync(), IsReadyNotice);
 
@@ -155,29 +151,28 @@ public sealed class FatigueRewardFlowTests
         server.Now = server.Now.AddSeconds(1);
         Assert.Equal(new FatigueRewardProgress(0, false), await server.RewardProgressAsync(1));
         await server.SpendForFatigueRewardAsync(49, 80);
-        Assert.Contains("已寄", await server.DispatchRewardChatAsync("!fatigue claim"));
+        Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [1]));
         Assert.Equal(2, (await server.RewardMailAsync(49)).Length);
     }
 
     [Fact]
-    public async Task Configured_chat_reward_counts_positive_debits_and_stops_at_the_end()
+    public async Task Reward_counts_positive_debits_and_stops_at_the_end()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
             ManagedEventBaselineHost.RegisterEmptyDungeonCells(services));
         await server.SeedPlayerAsync();
-        await server.ConfigureFatigueRewardAsync(2, 3033, 3);
+        await server.ConfigureFatigueRewardAsync();
         await server.ConnectPlayerAsync();
         await server.EnterFatigueRewardDungeonAsync(consumes: false);
         Assert.Equal(new FatigueRewardProgress(0, false), await server.RewardProgressAsync(1));
         await server.ConnectPlayerAsync(); // New selected generation, outside the fixture run.
-        await server.SpendForFatigueRewardAsync(1, 2);
+        await server.SpendForFatigueRewardAsync(1, 80);
         await server.RefundForFatigueRewardAsync(1, 1);
-        Assert.Contains("2/2", await server.DispatchRewardChatAsync("!fatigue"));
-        Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
-        Assert.Contains("已寄", await server.DispatchRewardChatAsync("!fatigue claim"));
-        Assert.Equal(new MailAsset.Stackable(3033, 3), Assert.Single(await server.RewardMailAsync(1)));
+        Assert.Equal(new FatigueRewardProgress(80, false), await server.RewardProgressAsync(1));
+        Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [1]));
+        Assert.Equal(new MailAsset.Stackable(10089840, 1), Assert.Single(await server.RewardMailAsync(1)));
         server.Now = ManagedEventBaselineHost.At.AddDays(2);
-        Assert.Contains("未开放", await server.DispatchRewardChatAsync("!fatigue claim"));
+        Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
         Assert.Single(await server.RewardMailAsync(1));
         var opened = await server.OpenMailboxAsync();
         Assert.Null(opened.Failure);
@@ -205,21 +200,18 @@ internal sealed partial class ManagedEventBaselineHost
             ValueTask.FromResult(DungeonCellSeed.CompleteEmpty(context.Cell, context.MapId));
     }
 
-    internal async Task ConfigureFatigueRewardAsync(int required, int itemId, int count)
+    internal async Task ConfigureFatigueRewardAsync()
     {
         var id = FatigueRewardEvent.Definition.EventId;
-        var period = new EventChange(id, 0, "configure", "消耗疲劳累计领奖", "疲劳奖励", "", "", "", Now.AddMinutes(-1), Now.AddDays(2),
-            JsonSerializer.SerializeToElement(new { requiredFatigue = required, itemId, count }));
-        using (var invalid = await ChangeAsGmAsync(period with
-        {
-            Parameters = JsonSerializer.SerializeToElement(new { requiredFatigue = 0, itemId, count }),
-        }))
-            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var period = new EventChange(id, 0, "configure", "消耗疲劳累计领奖", "疲劳奖励", "", "", "", Now.AddMinutes(-1), Now.AddDays(2));
         using (var configured = await ChangeAsGmAsync(period))
             Assert.True(configured.IsSuccessStatusCode, await configured.Content.ReadAsStringAsync());
         using var enabled = await ChangeAsGmAsync(new(id, 1, "enable"));
         Assert.True(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
     }
+
+    internal Task StoreFatigueRewardParametersAsync(string json) => host.ExecuteAsync(
+        $"UPDATE event_configuration SET parameters='{json}' WHERE event_id={FatigueRewardEvent.Definition.EventId};");
 
     internal Task SeedFatigueRewardRecipientAsync() => host.ExecuteAsync("""
         INSERT INTO characters(character_id,account_id,name,name_bytes,job,grow_type,level,slot_index)
@@ -254,7 +246,7 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task RollBackFatigueRewardClaimAsync() => TestGameplay.RunAsync(Services, async () =>
     {
         await using var unit = Get<DomainTransactionScope>().Begin();
-        var result = await Get<IFatigueRewardDomainService>().ClaimAsync(Session, native: true, default);
+        var result = await Get<IFatigueRewardDomainService>().ClaimAsync(Session, default);
         Assert.Equal(FatigueRewardClaimStatus.Claimed, result.Status);
     });
 
@@ -285,16 +277,6 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.Throws<InvalidDataException>(() => decoder.Decode(metadata, [0]));
         await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), decoder.Decode(metadata, []), default);
         return SelectedFrames.ToArray();
-    }
-
-    internal async Task<string> DispatchRewardChatAsync(string command)
-    {
-        outbound.Clear();
-        var text = System.Text.Encoding.ASCII.GetBytes(command);
-        byte[] payload = [3, 0, 0, 0, 0, 0, 0, (byte)text.Length, 0, 0, 0, .. text];
-        var request = Get<SendChatDecoder>().Decode(new(1, 0x0011, 0, 1), payload);
-        await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), request, default);
-        return Assert.Single(outbound.MessagesFor(Connection.ConnectionId).OfType<GameServerNoticeMessage>()).Text;
     }
 
     internal static bool IsRewardProgress(byte[] frame, byte[] body) => IsRewardFrame(frame, 0, 0x0239, body);

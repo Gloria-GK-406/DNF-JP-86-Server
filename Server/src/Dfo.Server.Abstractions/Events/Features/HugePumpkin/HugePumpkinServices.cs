@@ -5,9 +5,9 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Events;
 
-public enum HugePumpkinAction { Status, Hit, Trade }
+public enum HugePumpkinAction { Status, Hit }
 
-public enum HugePumpkinOutcome { Closed, TownOnly, LevelTooLow, Ready, Defeated, NoAxe, NoFragment, Hit, Traded }
+public enum HugePumpkinOutcome { Closed, TownOnly, LevelTooLow, Ready, Defeated, NoAxe, Hit }
 
 public sealed record HugePumpkinResult(HugePumpkinOutcome Outcome, int MaximumHp = 0, int RemainingHp = 0)
 {

@@ -708,22 +708,6 @@ public sealed class CommandRegistrationTests : IDisposable
         Assert.DoesNotContain(registrations, x => x.CommandType.Name is "RentEquipmentCommand" or "ChargeRentPointCommand" or "ReadRentalRefreshCommand" or "RenameCreatureCommand" or "HatchCreatureCommand" or "SharedEffectCommand");
     }
 
-    /// <summary>Each chat command word belongs to one feature, and only Yundy Run takes its line ahead of the chat checks.</summary>
-    [Fact]
-    public void Chat_commands_register_one_owner_per_word_at_their_stage()
-    {
-        using var provider = BuildProductionGraph();
-        using var scope = provider.CreateScope();
-        _ = scope.ServiceProvider.GetRequiredService<Dfo.Server.Protocol.Game.SendChat.ChatCommands>();
-        var words = scope.ServiceProvider.GetServices<Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant>()
-            .ToDictionary(participant => participant.Command, participant => participant.Stage);
-
-        Assert.Equal(["!anvil", "!balloon", "!bingo", "!deco", "!dice", "!farm", "!fatigue", "!fish", "!hotdeal", "!phoenix",
-            "!pumpkin", "!slot", "!yundyrun"], words.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(["!yundyrun"], words.Where(word => word.Value == Dfo.Server.Protocol.Game.SendChat.ChatCommandStage.BeforeChecks)
-            .Select(word => word.Key));
-    }
-
     [Fact]
     public void Item_use_owners_and_their_outcome_frames_register_once_each()
     {

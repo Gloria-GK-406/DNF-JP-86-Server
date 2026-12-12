@@ -80,7 +80,6 @@ internal static class SeriaDecorationRegistration
 {
     internal static IServiceCollection AddSeriaDecorationSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<SeriaDecorationChat>();
         services.AddSessionEntryParticipant<SeriaDecorationLoginParticipant>();
         services.AddGameCmdMessageDecoder<SeriaDecorationDecoder>(ClientMessageType.GameSeriaDecoration);
         services.AddGameCmdMessageEncoder<SeriaDecorationResponse, SeriaDecorationEncoder>();

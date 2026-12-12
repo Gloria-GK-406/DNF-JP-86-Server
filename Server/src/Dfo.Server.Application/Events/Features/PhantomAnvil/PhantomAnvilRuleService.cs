@@ -40,13 +40,6 @@ internal sealed class PhantomAnvilRuleService(IConfigurationSection configuratio
         return new(townId, npc.AreaId, checked((short)npc.Position.X), checked((short)(npc.Position.Y + 30)), 0);
     }
 
-    public int DailyHammers { get; } = configuration["DailyHammers"] switch
-    {
-        null => 5,
-        var count when int.TryParse(count, out var value) && value is > 0 and <= 1000 => value,
-        _ => throw new InvalidOperationException("PhantomAnvil:DailyHammers must be between 1 and 1000."),
-    };
-
     public IReadOnlyList<int> Choices(byte job) =>
         content.Load().Weapons.GetValueOrDefault(CharacterJobFamilies.Resolve(job)) ?? [];
 

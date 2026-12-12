@@ -58,7 +58,6 @@ internal static class HotDealPurchaseExecution
                     [new InventoryItemState(null, slot.Index, remaining)], at))
                 : GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, at));
         }
-        if (purchase.GoldBalance is { } gold) frames.Add(GameInventoryDelivery.CarriedGoldNotification(gold, at));
         return frames;
     }
 
@@ -67,10 +66,10 @@ internal static class HotDealPurchaseExecution
         HotDealStatus.Success => "限时特卖购买成功，请领取系统邮件附件。",
         HotDealStatus.NotInTown => "请在城镇参加限时特卖。",
         HotDealStatus.Closed => "限时特卖当前没有开放货单。",
-        HotDealStatus.QuoteChanged => "报价已变化，请输入 !hotdeal 重新查询。",
+        HotDealStatus.QuoteChanged => "报价已变化，请重新打开特卖页。",
         HotDealStatus.AlreadyBought => "本账号今日已购。",
         HotDealStatus.SoldOut => "本档已售罄。",
-        HotDealStatus.InsufficientFunds => "所选支付方式余额不足。",
+        HotDealStatus.InsufficientFunds => "特惠之心余额不足。",
         _ => "购买未完成，请稍后重新查询。",
     };
 }

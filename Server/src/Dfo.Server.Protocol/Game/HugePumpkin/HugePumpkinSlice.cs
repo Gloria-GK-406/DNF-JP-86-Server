@@ -90,7 +90,6 @@ internal static class HugePumpkinSlice
 {
     internal static IServiceCollection AddHugePumpkinSlice(this IServiceCollection services)
     {
-        services.AddChatCommand<HugePumpkinChat>();
         services.AddGameCmdMessageDecoder<PumpkinInfoDecoder>(ClientMessageType.GameHugePumpkinInfo);
         services.AddGameCmdMessageDecoder<PumpkinHitDecoder>(ClientMessageType.GameHugePumpkinHit);
         services.AddGameCmdMessageEncoder<PumpkinResponse, PumpkinResponseEncoder>();

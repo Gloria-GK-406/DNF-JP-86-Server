@@ -51,11 +51,10 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         if (channel.Kind != ChannelEntryKind.General || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
             return new(SlotMachineStatus.UnavailableHere);
 
-        if (action is SlotMachineAction.Status or SlotMachineAction.OpenWindow)
+        if (action == SlotMachineAction.OpenWindow)
         {
             var status = await ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false);
-            if (status is null) return new(SlotMachineStatus.Closed);
-            return new(action == SlotMachineAction.Status ? SlotMachineStatus.Open : SlotMachineStatus.Ready, status);
+            return status is null ? new(SlotMachineStatus.Closed) : new(SlotMachineStatus.Ready, status);
         }
 
         // Serialize both account progress and period changes before choosing the current game day.
@@ -68,20 +67,10 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         var day = reset.PeriodDay(at);
         var state = await store.ReadAsync(account, season, day, ct).ConfigureAwait(false) ?? new(0, null);
         var view = View(active.Rules, day, state);
-        if (action == SlotMachineAction.Start)
-        {
-            if (state.Pending is not null) return new(SlotMachineStatus.Ready, view);
-            if (view.Remaining == 0) return new(SlotMachineStatus.NoRounds, view);
-            state = state with { Pending = active.Rules.Spin(random) };
-            await store.SaveAsync(account, season, day, state, ct).ConfigureAwait(false);
-            return new(SlotMachineStatus.Ready, View(active.Rules, day, state));
-        }
-
-        if (action == SlotMachineAction.Execute && view.Remaining == 0)
+        if (view.Remaining == 0)
             return new(SlotMachineStatus.NoRounds, view);
-        if (action != SlotMachineAction.Execute && (action != SlotMachineAction.Stop || state.Pending is null))
-            return new(SlotMachineStatus.NoPendingRound, view);
 
+        // Only rows saved before the chat entry was retired can still hold a pending round; it settles here.
         var reels = state.Pending ?? active.Rules.Spin(random);
         var payout = active.Rules.Payout(reels);
         var ordinal = state.Settled + 1;

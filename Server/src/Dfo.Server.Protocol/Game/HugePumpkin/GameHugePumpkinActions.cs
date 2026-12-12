@@ -25,23 +25,15 @@ internal sealed class GameHugePumpkinActions(ISelectedSessionDomainService sessi
         var connection = dispatch.Connection;
         if (sessions.FindByConnection(connection.ConnectionId) is not { } session || !sessions.IsInWorld(session))
             return ValueTask.FromResult(false);
-        return HugePumpkinCommandFlow.RunAsync(execution, new(session, connection, metadata), action, native: true,
+        return HugePumpkinCommandFlow.RunAsync(execution, new(session, connection, metadata), action,
             pumpkin, units, outbox, clock.GetUtcNow(), ct);
     }
 }
 
 internal static class HugePumpkinCommandFlow
 {
-    internal static HugePumpkinAction? ChatAction(ReadOnlySpan<byte> text)
-    {
-        if (text.SequenceEqual("!pumpkin"u8)) return HugePumpkinAction.Status;
-        if (text.SequenceEqual("!pumpkin hit"u8)) return HugePumpkinAction.Hit;
-        if (text.SequenceEqual("!pumpkin trade"u8)) return HugePumpkinAction.Trade;
-        return null;
-    }
-
     internal static async ValueTask<bool> RunAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
-        HugePumpkinAction action, bool native, IHugePumpkinDomainService pumpkin, ICommandWorkUnits units,
+        HugePumpkinAction action, IHugePumpkinDomainService pumpkin, ICommandWorkUnits units,
         IGameCommandOutbox outbox, DateTimeOffset now, CancellationToken ct)
     {
         if (action != HugePumpkinAction.Status && recipient.Metadata is { } metadata && GameRequestFreshness.IsStale(metadata))
@@ -63,8 +55,8 @@ internal static class HugePumpkinCommandFlow
         }
         frames.AddRange(ItemGrantWireProjection.InventoryFrames(result.Delivery, now));
         // The A21 hit response refreshes the window's axe count from the client inventory.
-        if (native) frames.Add(new PumpkinResponse(action, result));
-        if (!native || action == HugePumpkinAction.Hit)
+        frames.Add(new PumpkinResponse(action, result));
+        if (action == HugePumpkinAction.Hit)
             frames.Add(new GameServerNoticeMessage(Notice(result), GameServerNoticeModes.ChatLine));
         await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct);
         return true;
@@ -81,11 +73,9 @@ internal static class HugePumpkinCommandFlow
             HugePumpkinOutcome.TownOnly => "请在城镇结束交易或收起摊位后参加巨型南瓜活动。",
             HugePumpkinOutcome.LevelTooLow => "巨型南瓜活动需要角色达到 20 级。",
             HugePumpkinOutcome.NoAxe => "需要携带有效的魔法斧子。通关推荐地下城可获得斧子。",
-            HugePumpkinOutcome.NoFragment => "兑换南瓜糖果需要携带 1 枚南瓜碎片。",
-            HugePumpkinOutcome.Defeated => "本期巨型南瓜已击破。可继续输入 !pumpkin trade 兑换碎片。",
+            HugePumpkinOutcome.Defeated => "本期巨型南瓜已击破。",
             HugePumpkinOutcome.Hit => $"巨型南瓜：{hp}，获得南瓜碎片 ×1。{overflow}{stage}",
-            HugePumpkinOutcome.Traded => $"已用南瓜碎片 ×1 兑换南瓜糖果 ×1。{overflow}",
-            _ => $"巨型南瓜：{hp}。输入 !pumpkin hit 击打，!pumpkin trade 兑换。",
+            _ => $"巨型南瓜：{hp}。",
         };
     }
 }

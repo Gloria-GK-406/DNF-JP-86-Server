@@ -21,7 +21,7 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
 
     public static ManagedEventDefinition Definition { get; } = new(30542, "phoenix-weapon",
         new(0, "initial", false, "凤凰武器活动", "凤凰武器",
-            "本期首次进入游戏时，武器礼盒寄给当前角色。城镇聊天输入 !phoenix 查看活动进度。", "", "", null, null)
+            "本期首次进入游戏时，武器礼盒寄给当前角色。", "", "", null, null)
         { Parameters = PhoenixWeaponRuleService.DefaultParameters }, SupportsNewSeason: true)
     {
         Calendar = [new()],

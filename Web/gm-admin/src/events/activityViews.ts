@@ -5,7 +5,6 @@ import { BingoParameters, initialBingoRules } from './BingoParameters';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
 import { DiceBoardParameters } from './DiceBoardParameters';
 import { GrowthEquipmentParameters, initialGrowthEquipment } from './GrowthEquipmentParameters';
-import { FatigueRewardParameters, initialFatigueReward } from './FatigueRewardParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
 import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
 import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
@@ -85,10 +84,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
     configureNotice: '选择与当前客户端及服务端 PVF 一致的期次。换期保留账号累计次数和浮潜设备等级。',
   },
   mahjong: { label: '麻将挑战', parameters: { Editor: MahjongParameters, initialValue: initialMahjong } },
-  'fatigue-reward': {
-    label: '消耗疲劳累计领奖',
-    parameters: { Editor: FatigueRewardParameters, initialValue: initialFatigueReward },
-  },
+  'fatigue-reward': { label: '消耗疲劳累计领奖' },
   joust: {
     label: '骑士马战大竞猜',
     Settings: JoustSettings,

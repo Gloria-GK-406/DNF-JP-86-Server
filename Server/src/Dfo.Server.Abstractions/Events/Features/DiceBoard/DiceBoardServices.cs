@@ -6,7 +6,7 @@ namespace Dfo.Server.Abstractions.Events;
 
 public interface IDiceBoardDomainService
 {
-    ValueTask<DiceBoardResult> PlayAsync(SelectedSessionIdentity player, DiceBoardAction action, string? turnCode,
+    ValueTask<DiceBoardResult> PlayAsync(SelectedSessionIdentity player, DiceBoardAction action,
         CancellationToken ct);
 }
 

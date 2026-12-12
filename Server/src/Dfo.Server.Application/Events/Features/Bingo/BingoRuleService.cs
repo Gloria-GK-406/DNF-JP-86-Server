@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
@@ -9,67 +10,22 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record BingoParameters(int DailyCubes, int GoldPerLine, int BoxDropPercent);
+internal sealed record BingoParameters(int BoxDropPercent);
 
 internal sealed class BingoRuleService(IDungeonDefinitionSource dungeons)
 {
-    private static BingoParameters Default { get; } = new(3, 1_000, 5);
+    private const string BoxDropPercent = "boxDropPercent";
+
+    // Stored configurations may still carry the removed chat board's settings; reading ignores them.
+    private static readonly ImmutableArray<string> RetiredParameters = ["dailyCubes", "goldPerLine"];
+
+    private static BingoParameters Default { get; } = new(5);
     internal static JsonElement DefaultParameters => Serialize(Default);
 
-    internal JsonElement Configure(JsonElement? submitted) => Serialize(ReadParameters(submitted));
+    internal JsonElement Configure(JsonElement? submitted) =>
+        Serialize(submitted is { } value ? Parse(value, stored: false) : Default);
+
     internal JsonElement Describe(EventConfiguration configuration) => Serialize(Read(configuration));
-
-    internal int WeekOf(DateOnly day) => BingoNativeRules.Week(day);
-
-    internal bool IsTextActionValid(BingoAction action, int number) => action switch
-    {
-        BingoAction.Help => false,
-        BingoAction.Open => number is >= 1 and <= 5,
-        BingoAction.Claim => number is >= 1 and <= 8,
-        _ => true,
-    };
-
-    internal BingoProgress ForTextDay(BingoProgress? saved, DateOnly day) => saved switch
-    {
-        null => BingoBoard.Create(day.DayNumber),
-        { } current when current.Day == day.DayNumber => current,
-        { } old => old with { Day = day.DayNumber, Earned = 0, Cubes = 0 },
-    };
-
-    internal (BingoStatus Status, BingoView View, int Drawn) PlayText(BingoProgress progress, EventConfiguration configuration,
-        BingoAction action, int number)
-    {
-        var parameters = Read(configuration);
-        var status = BingoStatus.Ready;
-        var drawn = 0;
-        if (action == BingoAction.Open)
-        {
-            if (progress.Cubes == 0) status = BingoStatus.NoCube;
-            else if (BingoBoard.DrawIndex(progress, number) is var index && index >= 0)
-            {
-                drawn = progress.Board[index];
-                progress = progress with { Cubes = progress.Cubes - 1, Marks = progress.Marks | (1 << index) };
-                status = BingoStatus.Opened;
-            }
-            else status = BingoStatus.EmptyBand;
-        }
-        else if (action == BingoAction.Claim)
-        {
-            var stage = 1 << (number - 1);
-            if ((progress.ClaimedStages & stage) != 0) status = BingoStatus.AlreadyClaimed;
-            else if (BingoBoard.CountLines(progress.Marks) < number) status = BingoStatus.NotEarned;
-            else
-            {
-                progress = progress with { ClaimedStages = progress.ClaimedStages | stage };
-                status = BingoStatus.Claimed;
-            }
-        }
-        return (status, new(progress, BingoBoard.CountLines(progress.Marks), parameters.DailyCubes, parameters.GoldPerLine), drawn);
-    }
-
-    internal BingoProgress? CountTextClear(BingoProgress progress, EventConfiguration configuration) =>
-        progress.Earned >= Read(configuration).DailyCubes ? null
-            : progress with { Earned = progress.Earned + 1, Cubes = progress.Cubes + 1 };
 
     internal bool IsEligibleClear(DungeonClearSettled clear) =>
         clear is { IsOrdinaryClear: true, ConsumesFatigue: true, Participated: true };
@@ -100,26 +56,24 @@ internal sealed class BingoRuleService(IDungeonDefinitionSource dungeons)
         return result;
     }
 
-    private static BingoParameters Read(EventConfiguration configuration) => ReadParameters(configuration.Parameters);
+    private static BingoParameters Read(EventConfiguration configuration) =>
+        configuration.Parameters is { } value ? Parse(value, stored: true) : Default;
 
     private static JsonElement Serialize(BingoParameters rules) =>
-        JsonSerializer.SerializeToElement(new { dailyCubes = rules.DailyCubes, goldPerLine = rules.GoldPerLine, boxDropPercent = rules.BoxDropPercent });
+        JsonSerializer.SerializeToElement(new { boxDropPercent = rules.BoxDropPercent });
 
-    private static BingoParameters ReadParameters(JsonElement? submitted)
+    private static BingoParameters Parse(JsonElement value, bool stored)
     {
-        if (submitted is not { } value) return Default;
-        if (value.ValueKind != JsonValueKind.Object
-            || value.EnumerateObject().Any(property => property.Name is not ("dailyCubes" or "goldPerLine" or "boxDropPercent"))
-            || value.EnumerateObject().Select(property => property.Name).Distinct().Count() != value.EnumerateObject().Count()
-            || !value.TryGetProperty("dailyCubes", out var daily) || daily.ValueKind != JsonValueKind.Number
-            || !daily.TryGetInt32(out var limit) || limit is < 1 or > 30
-            || !value.TryGetProperty("goldPerLine", out var gold) || gold.ValueKind != JsonValueKind.Number
-            || !gold.TryGetInt32(out var amount) || amount is < 1 or > 100_000)
-            throw new ArgumentException("宾果每日箱数需为 1–30，单档金币需为 1–100000。");
-        var chance = Default.BoxDropPercent;
-        if (value.TryGetProperty("boxDropPercent", out var box)
-            && (box.ValueKind != JsonValueKind.Number || !box.TryGetInt32(out chance) || chance is < 0 or > 100))
-            throw new ArgumentException("数字揭秘赢好礼的箱子掉率须为 0–100 的整数。");
-        return new(limit, amount, chance);
+        if (value.ValueKind != JsonValueKind.Object) throw Invalid();
+        var properties = value.EnumerateObject()
+            .Where(property => !stored || !RetiredParameters.Contains(property.Name)).ToArray();
+        // A stored configuration from before the drop rate existed keeps the default.
+        if (stored && properties.Length == 0) return Default;
+        if (properties is not [{ Name: BoxDropPercent, Value: { ValueKind: JsonValueKind.Number } box }]
+            || !box.TryGetInt32(out var chance) || chance is < 0 or > 100)
+            throw Invalid();
+        return new(chance);
     }
+
+    private static ArgumentException Invalid() => new("数字揭秘赢好礼的箱子掉率须为 0–100 的整数。");
 }

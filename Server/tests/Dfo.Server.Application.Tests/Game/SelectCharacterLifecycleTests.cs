@@ -1179,7 +1179,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 FixtureMethod<ISeriaDecorationDomainService>(nameof(ISeriaDecorationDomainService.IssueLoginMaterialAsync), ValueTask.CompletedTask),
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
-                FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
+                FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanShop), false),
                 // Nobody keeps the selected character, and it keeps nobody, unless a case supplies relations.
                 ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(),
                     (method, args) => method.Name switch

@@ -6,8 +6,6 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record BingoNativeSettings(bool Enabled);
-
 internal sealed record BingoNativeStageReward(int Stage, BingoNativeReward Reward);
 
 internal sealed record BingoNativePlayDecision(BingoNativeStatus Status, BingoNativeProgress? Progress = null,
@@ -55,18 +53,26 @@ internal sealed class BingoNativeRuleService(IBingoNativeDefinitionSource source
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(CancellationToken ct)
     {
-        if (await source.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
-            return new("PVF is missing the native Bingo board or reward table.");
-        for (var band = 0; band < BingoNativeContent.BoxBands; band++)
-            if (await actions.GetAsync(BoxItemIds[band], ct).ConfigureAwait(false)
-                is not { Action: BoxAction, IsReadable: true, ActionOperands: [var maximum] }
-                || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
-                return new("PVF is missing a native Bingo cube.");
-        foreach (var itemId in definition.Rewards.Select(reward => reward.ItemId).Distinct())
-            if (await placement.PlacementForAsync(itemId, ct).ConfigureAwait(false) is not
-                { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: not (BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot) })
-                return new($"PVF is missing native Bingo reward item {itemId}.");
-        return new(null);
+        // The event list describes every event, so an unreadable archive must report this one unavailable, not fail.
+        try
+        {
+            if (await source.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
+                return new("PVF is missing the native Bingo board or reward table.");
+            for (var band = 0; band < BingoNativeContent.BoxBands; band++)
+                if (await actions.GetAsync(BoxItemIds[band], ct).ConfigureAwait(false)
+                    is not { Action: BoxAction, IsReadable: true, ActionOperands: [var maximum] }
+                    || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
+                    return new("PVF is missing a native Bingo cube.");
+            foreach (var itemId in definition.Rewards.Select(reward => reward.ItemId).Distinct())
+                if (await placement.PlacementForAsync(itemId, ct).ConfigureAwait(false) is not
+                    { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: not (BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot) })
+                    return new($"PVF is missing native Bingo reward item {itemId}.");
+            return new(null);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return new($"Cannot read the native Bingo PVF content: {error.Message}");
+        }
     }
 }
 
@@ -76,8 +82,7 @@ internal sealed class BingoNativeRoundRules(BingoNativeContent definition)
         action switch
         {
             BingoNativeAction.Quiz => SolveQuiz(state, day, operand),
-            BingoNativeAction.Claim => Claim(state, requireCompleted: false),
-            BingoNativeAction.ClaimCompleted => Claim(state, requireCompleted: true),
+            BingoNativeAction.Claim => Claim(state),
             BingoNativeAction.Reset => BingoNativeRules.CanReset(state)
                 ? new(BingoNativeStatus.Ok, state with
                 {
@@ -113,10 +118,10 @@ internal sealed class BingoNativeRoundRules(BingoNativeContent definition)
         return new(BingoNativeStatus.Ok, state with { Marks = marks });
     }
 
-    private BingoNativePlayDecision Claim(BingoNativeProgress state, bool requireCompleted)
+    private BingoNativePlayDecision Claim(BingoNativeProgress state)
     {
         var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeContent.RewardStages);
-        if (rewardThrough == 0 || requireCompleted && rewardThrough < BingoNativeContent.RewardStages)
+        if (rewardThrough == 0)
             return new(BingoNativeStatus.NotEarned);
         if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
         var grants = Enumerable.Range(state.ClaimedThrough + 1, rewardThrough - state.ClaimedThrough)

@@ -383,7 +383,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
                 ValueTask.CompletedTask),
             Answering<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync),
                 ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
-            Answering<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
+            Answering<IHotDealDomainService>(nameof(IHotDealDomainService.CanShop), false),
             Recording<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), "hotkeys", true),
             Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds,
             .. EntryStandIns(options),

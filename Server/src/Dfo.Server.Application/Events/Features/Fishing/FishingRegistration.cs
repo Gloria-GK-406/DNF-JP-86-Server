@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
@@ -15,10 +14,7 @@ internal static class FishingRegistration
     internal static IServiceCollection AddFishing(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection("Fishing");
-        services.TryAddSingleton(new FishingRuleOptions(section.GetValue("TownId", 2), section.GetValue("MinimumLevel", 17),
-            section.GetValue("WaitSeconds", 3), section.GetValue("ReelSeconds", 30), section.GetValue("DailyBait", 5),
-            section.GetValue("DailyAttempts", 20), section.GetValue("ExchangeCost", 3), section.GetValue("ExchangeBait", 1),
-            section.GetValue("EnableNative", section.GetValue("EnableTownNpc", false))));
+        services.TryAddSingleton(new FishingRuleOptions(section.GetValue("MinimumLevel", 17), section.GetValue("WaitSeconds", 3)));
         services.TryAddSingleton<FishingTownNpcRuleService>();
         services.TryAddSingleton<FishingRuleService>();
         services.AddManagedEvent<FishingEvent>();

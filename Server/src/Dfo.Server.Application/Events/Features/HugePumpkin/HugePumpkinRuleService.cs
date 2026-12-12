@@ -65,9 +65,7 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
         && CanParticipate(level) && run.Layout.BasisLevel > 0 && Math.Abs(level - (int)run.Layout.BasisLevel) <= 5
             ? new(Axe, 1) : null;
 
-    internal HugePumpkinExchange ExchangeFor(HugePumpkinAction action) => action == HugePumpkinAction.Hit
-        ? new(Axe, new(Fragment, 1), HugePumpkinOutcome.NoAxe)
-        : new(Fragment, new(Candy, 1), HugePumpkinOutcome.NoFragment);
+    internal HugePumpkinExchange HitExchange { get; } = new(Axe, new(Fragment, 1), HugePumpkinOutcome.NoAxe);
 
     internal HugePumpkinHit ApplyHit(int hp, HugePumpkinSeasonRules rules)
     {

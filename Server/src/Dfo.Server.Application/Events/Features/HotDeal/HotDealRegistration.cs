@@ -32,7 +32,7 @@ internal sealed class HotDealEvent(HotDealRuleService rules)
         SupportsNewSeason: false)
     {
         TownNpcs = [new(HotDealRuleService.EntranceNpc)],
-        Calendar = [new(), new() { ClientEventId = NativePanelEventId, LinkKey = "hot deal event window/0/0" }],
+        Calendar = [new() { ClientEventId = NativePanelEventId, LinkKey = "hot deal event window/0/0" }],
     };
 
     public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.CanPlaceEntranceNpcAsync(ct);
@@ -43,8 +43,4 @@ internal sealed class HotDealEvent(HotDealRuleService rules)
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration, bool prepareState, CancellationToken ct) =>
         ValueTask.FromResult(new ManagedEventAvailability(null, prepareState && !configuration.Enabled
             ? JsonSerializer.SerializeToElement(Guid.NewGuid().ToString("N")) : null));
-
-    // The native panel replaces the managed row with the client's own window identity.
-    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
-        [rules.NativePanelEnabled ? declared[1] : declared[0]];
 }

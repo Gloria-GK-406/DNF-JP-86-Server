@@ -29,7 +29,6 @@ public sealed class BingoWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = TimeProvider.System,
-            Settings = new Dictionary<string, string?> { ["Bingo:EnableNativeBoard"] = "true" },
         }, ct);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var domainEvents = server.Services.GetRequiredService<IEventService>();
@@ -130,96 +129,6 @@ public sealed class BingoWireTests
     }
 
     [PvfFact]
-    public async Task Recommended_clear_supplies_cubes_and_chat_claim_pays_once_across_character_changes()
-    {
-        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
-        var ct = timeout.Token;
-        var clock = new BingoClock();
-        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
-
-        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(55);
-        using var player = await server.EnterWorldAsync("bingo-player", "bingo", "BingoPlayer", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=55, exp={experience} WHERE character_id=1;", ct));
-        using var other = await server.EnterWorldAsync("bingo-other", "bingo-other", "OtherPlayer", ct);
-        await player.MoveToSharedAreaAsync(ct);
-        await other.MoveToSharedAreaAsync(ct);
-
-        Assert.Contains("Event closed", await ChatAsync(player, "!bingo", ct));
-        Assert.Empty(await server.QueryAsync("SELECT account_id FROM event_bingo_progress;", ct));
-        var events = server.Services.GetRequiredService<IEventManagementDomainService>();
-        var id = (await events.ListAsync(clock.Now, ct)).Entries.Single(entry => entry.Type == "bingo").EventId;
-        await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
-        {
-            await events.ChangeAsync(new EventChange(id, 0, "configure", Title: "Bingo", ShortName: "Bingo",
-                Description: "", StartNotice: "", EndNotice: "", StartsAt: clock.Now.AddDays(-1),
-                EndsAt: clock.Now.AddDays(14), Parameters: JsonSerializer.SerializeToElement(new { dailyCubes = 3, goldPerLine = 240 })),
-                "fixture", clock.Now, ct);
-            await events.ChangeAsync(new EventChange(id, 1, "enable"), "fixture", clock.Now, ct);
-        }));
-
-        Assert.Contains("0/8", await ChatAsync(player, "!bingo", ct));
-        Assert.Contains("not earned", await ChatAsync(player, "!bingo claim 1", ct));
-        Assert.Contains("No cube", await ChatAsync(player, "!bingo open 1", ct));
-        Assert.Contains("!bingo open <1-5>", await ChatAsync(player, "!bingo open 6", ct));
-
-        await SettleAsync(server, player, clock.Now, practice: true, ct);
-        Assert.Contains("daily 0/3", await ChatAsync(player, "!bingo", ct));
-        for (var index = 0; index < 4; index++)
-            await SettleAsync(server, player, clock.Now, practice: false, ct);
-        Assert.Contains("cubes 3 | daily 3/3", await ChatAsync(player, "!bingo", ct));
-
-        var board = (byte[])Assert.Single(await server.QueryAsync("SELECT board FROM event_bingo_progress;", ct))[0]!;
-        foreach (var value in board.Take(3))
-        {
-            var command = $"!bingo open {(value - 1) / 10 + 1}";
-            Assert.Contains("Marked", await ChatAsync(player, command, ct));
-            var sequence = player.LastOutboundSequence;
-            var received = player.Frames.Count();
-            await SendChatAsync(player, command, ct, sequence);
-            await player.FenceAsync(ct);
-            Assert.DoesNotContain(player.Frames.Skip(received), IsBingoLine);
-        }
-        // Multiple numbers can share a band. With three draws the first complete line is not
-        // guaranteed from that band alone. Select it by the remaining cells on later game days.
-        for (var day = 0; day < 2 && !(await ChatAsync(player, "!bingo", ct)).Contains("lines 1/8"); day++)
-        {
-            var marks = Convert.ToInt32(Assert.Single(await server.QueryAsync("SELECT marks FROM event_bingo_progress;", ct))[0]);
-            if ((marks & 7) == 7) break;
-            clock.Now = clock.Now.AddDays(1);
-            Assert.Contains("daily 0/3", await ChatAsync(player, "!bingo", ct));
-            for (var index = 0; index < 3; index++)
-                await SettleAsync(server, player, clock.Now, practice: false, ct);
-            foreach (var value in board.Take(3).Where((_, index) => (marks & (1 << index)) == 0))
-                Assert.Contains("Marked", await ChatAsync(player, $"!bingo open {(value - 1) / 10 + 1}", ct));
-        }
-        Assert.Contains("sent to your mailbox", await ChatAsync(player, "!bingo claim 1", ct));
-        Assert.Contains("already claimed", await ChatAsync(player, "!bingo claim 1", ct));
-        var totals = Assert.Single(await server.QueryAsync("""
-            SELECT COUNT(*), SUM(a.gold_amount), MAX(m.receiver_character_id)
-            FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'bingo:%';
-            """, ct));
-        Assert.Equal(new object[] { 1L, 240L, 1L }, totals);
-
-        await other.FenceAsync(ct);
-        Assert.DoesNotContain(other.Frames, IsBingoLine);
-        Assert.Contains("cubes 0 | daily 0/3 | lines 0/8", await ChatAsync(other, "!bingo", ct));
-
-        var (mId, ticket) = await server.IssueTicketAsync("bingo", ct);
-        using var next = await server.ConnectAsync("same-account", ct);
-        await next.LoginAsync(mId, ticket, ct);
-        await next.CreateCharacterAsync("BingoSecond", ct);
-        await next.SelectCharacterAsync(ct, rosterIndex: 1);
-        await next.MoveToSharedAreaAsync(ct);
-        Assert.NotEqual(player.WireUserId, next.WireUserId);
-        Assert.Contains("claimed 1", await ChatAsync(next, "!bingo", ct));
-        Assert.Contains("already claimed", await ChatAsync(next, "!bingo claim 1", ct));
-
-        clock.Now = clock.Now.AddDays(7);
-        Assert.Contains("cubes 0 | daily 0/3 | lines 0/8", await ChatAsync(next, "!bingo", ct));
-        Assert.Contains("not earned", await ChatAsync(next, "!bingo claim 1", ct));
-    }
-
-    [PvfFact]
     public async Task Native_calendar_snapshot_clear_box_paths_quiz_claim_and_reset()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -228,7 +137,6 @@ public sealed class BingoWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = clock,
-            Settings = new Dictionary<string, string?> { ["Bingo:EnableNativeBoard"] = "true" },
         }, ct);
         var changes = server.Services.GetRequiredService<IEventManagementDomainService>();
         var events = server.Services.GetRequiredService<IEventService>();
@@ -242,7 +150,7 @@ public sealed class BingoWireTests
         }));
         const string title = "数字揭秘赢好礼";
         await SetAsync(new(id, 0, "configure", title, title, "", "", "", clock.Now.AddDays(-1), clock.Now.AddDays(8),
-            JsonSerializer.SerializeToElement(new { dailyCubes = 3, goldPerLine = 1000, boxDropPercent = 100 })));
+            JsonSerializer.SerializeToElement(new { boxDropPercent = 100 })));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(55);
         using var player = await server.EnterWorldAsync("native-bingo", "native-bingo", "NativeBingo", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=55,exp={experience},tutorial_completed=1;", ct));
@@ -426,12 +334,6 @@ public sealed class BingoWireTests
             almostComplete[i] = i < 45 && i != 40 || i % 9 < 3 ? (byte)1 : (byte)0;
         await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(almostComplete)}';", ct);
         var beforeCompletion = player.Frames.Count();
-        await SendChatAsync(player, "!bingo claim", ct);
-        await player.FenceAsync(ct);
-        Assert.Contains(player.Frames.Skip(beforeCompletion), frame => IsNotice(frame, "集齐八条解密线后即可领取。"));
-        Assert.Equal(0L, Assert.Single(await server.QueryAsync("SELECT claimed_through FROM event_bingo_native;", ct))[0]);
-
-        beforeCompletion = player.Frames.Count();
         var finalQuiz = await SendAsync(0x0203, answer);
         Assert.Equal(1, finalQuiz.Body[0]);
         await player.FenceAsync(ct);
@@ -439,7 +341,7 @@ public sealed class BingoWireTests
         var (beforeMark, animation) = AssertCompletionPresentation(completion);
         Assert.Equal((byte)'0', beforeMark.Body[45]);
         Assert.Equal((byte)'1', animation.Body[45]);
-        Assert.Contains(completion, frame => IsNotice(frame, "!bingo claim"));
+        Assert.Contains(completion, frame => IsNotice(frame, "请领取棋盘奖励"));
 
         // A rapid click arriving after the eighth line must neither spend a box nor supersede the claim animation.
         var beforeExtraOpen = player.Frames.Count();
@@ -462,10 +364,6 @@ public sealed class BingoWireTests
         var full = Enumerable.Repeat((byte)1, 81).ToArray();
         full[40] = 0; // Real client report: 16 lines from boxes; no central answer yet.
         await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(full)}';", ct);
-        var beforeRecovery = player.Frames.Count();
-        await SendChatAsync(player, "!bingo", ct);
-        await player.FenceAsync(ct);
-        AssertPendingRecovery(player.Frames.Skip(beforeRecovery).ToArray());
 
         var lateDelivery = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
             () => delivery.GrantByMailAsync(new(1), new(1), [new(10000105, 1)], "Late Bingo fixture", ct)));
@@ -482,14 +380,6 @@ public sealed class BingoWireTests
         var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.Equal(1, claimed.Body[92]);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
-        var beforeDuplicate = player.Frames.Count();
-        await SendChatAsync(player, "!bingo claim", ct);
-        await player.FenceAsync(ct);
-        Assert.Contains(player.Frames.Skip(beforeDuplicate), frame => IsNotice(frame, "本轮数字解密奖励已领取。"));
-        var afterClaim = player.Frames.Count();
-        await SendChatAsync(player, "!bingo", ct);
-        await player.FenceAsync(ct);
-        Assert.DoesNotContain(player.Frames.Skip(afterClaim), frame => frame.Is(0, 0x01C6));
         Assert.Collection(await server.QueryAsync("""
             SELECT a.item_template_id, a.item_count, a.gold_amount
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
@@ -658,20 +548,6 @@ public sealed class BingoWireTests
         Assert.True(settlement.Find(character)?.IsSettled);
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () => departure.EndRunAsync(runId)));
     }
-
-    private static async Task<string> ChatAsync(WireClient client, string text, CancellationToken ct)
-    {
-        await SendChatAsync(client, text, ct);
-        var frame = await client.ReadUntilAsync(IsBingoLine, ct);
-        Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
-        return Encoding.UTF8.GetString(frame.Body[5..]);
-    }
-
-    private static Task SendChatAsync(WireClient client, string text, CancellationToken ct, ushort? replay = null) =>
-        client.SendAsync(0x0011, [3, 0, 0, 0, 0, 0, 0, .. WireClient.DStrings(text)], ct, replaySequence: replay);
-
-    private static bool IsBingoLine(WireFrame frame) =>
-        frame.Is(0x00, 0x01F7) && frame.Body.Length >= 12 && frame.Body[0] == 2 && frame.Body[5..].StartsWith("[Bingo]"u8);
 
     private sealed class BingoClock : TimeProvider
     {
