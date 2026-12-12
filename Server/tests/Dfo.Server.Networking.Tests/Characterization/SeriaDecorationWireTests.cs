@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
@@ -29,7 +28,7 @@ public sealed class SeriaDecorationWireTests
         using var client = await server.EnterWorldAsync("seria", "seria-wire", "SeriaWire", ct,
             () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=1;", ct));
         Assert.DoesNotContain(client.Frames, frame => frame.Is(0, 0x01C4));
-        Assert.Contains("未开放", Notice(await Chat(client, "!deco", ct)));
+        Assert.Equal(new byte[] { 0, 1 }, Ack(await Request(client, 0x0201, U16(121), ct)));
         Assert.Empty(await Materials(server, ct));
         await Change(new(id, 0, "configure", "Seria decoration", "Decoration", "", "", "",
             clock.GetUtcNow().AddMinutes(-1), endsAt));
@@ -51,28 +50,13 @@ public sealed class SeriaDecorationWireTests
                 Assert.Equal((byte)0, Ack(await Request(client, 0x0201, U16(9), ct))[0]);
             }
             await Claim(client, (long)attachment[0]!, ct);
-            var slotRow = Assert.Single(await server.QueryAsync("""
-                SELECT slot_index,count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
-                """, ct));
-            Assert.Equal(1L, slotRow[1]);
-            var slot = checked((ushort)(long)slotRow[0]!);
-
-            if (day == 1)
-            {
-                var frames = await Chat(client, "!deco use 1", ct);
-                AssertStage(frames, 2);
-                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
-                Assert.Contains("重新确认", Notice(await Chat(client, "!deco use 1", ct)));
-            }
-            else
-            {
-                var sequence = checked((ushort)(client.LastOutboundSequence + 1));
-                var frames = await Request(client, 0x0201, U16(slot), ct);
-                Assert.Equal(new byte[] { 1, (byte)slot, (byte)(slot >> 8), (byte)(day + 1), 0 }, Ack(frames));
-                AssertStage(frames, day + 1);
-                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
-                if (day is 0 or 8) _ = await Request(client, 0x0201, U16(slot), ct, sequence);
-            }
+            var slot = await MaterialSlot(server, ct);
+            var sequence = checked((ushort)(client.LastOutboundSequence + 1));
+            var frames = await Request(client, 0x0201, U16(slot), ct);
+            Assert.Equal(new byte[] { 1, (byte)slot, (byte)(slot >> 8), (byte)(day + 1), 0 }, Ack(frames));
+            AssertStage(frames, day + 1);
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
+            if (day is 0 or 8) _ = await Request(client, 0x0201, U16(slot), ct, sequence);
             Assert.Empty(await server.QueryAsync("SELECT 1 FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;", ct));
         }
 
@@ -102,14 +86,15 @@ public sealed class SeriaDecorationWireTests
         await Request(client, 0x0007, [], ct);
         await client.CreateCharacterAsync("SeriaAlt", ct);
         await server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=2;", ct);
+        var alt = client.Frames.Count();
         await client.SelectCharacterAsync(ct, 1);
-        Assert.Contains("0/9", Notice(await Chat(client, "!deco", ct)));
+        AssertStage(client.Frames.Skip(alt), 0);
         Assert.Equal(2, (await Materials(server, ct)).Count);
 
         clock.AdvanceDays(4);
         await SelectAgain(client, ct);
         Assert.Equal(2, (await Materials(server, ct)).Count);
-        Assert.Contains("未开放", Notice(await Chat(client, "!deco", ct)));
+        Assert.Equal(new byte[] { 0, 1 }, Ack(await Request(client, 0x0201, U16(121), ct)));
     }
 
     [PvfFact]
@@ -138,15 +123,16 @@ public sealed class SeriaDecorationWireTests
         await Refresh(new(id, 1, "enable"), 0);
         await SelectAgain(player, ct);
         await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
-        AssertStage(await Chat(player, "!deco use 0", ct), 1);
+        AssertStage(await Request(player, 0x0201, U16(await MaterialSlot(server, ct)), ct), 1);
 
         clock.AdvanceDay();
         await SelectAgain(player, ct);
         await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
+        var oldMaterial = await MaterialSlot(server, ct);
         var outside = player.Frames.Count();
         await player.MoveToSharedAreaAsync(ct);
         Assert.DoesNotContain(player.Frames.Skip(outside), frame => frame.Is(0, 0x01C4));
-        Assert.Contains("请在赛丽亚房间", Notice(await Chat(player, "!deco", ct)));
+        Assert.Equal(new byte[] { 0, 1 }, Ack(await Request(player, 0x0201, U16(oldMaterial), ct)));
         AssertStage(await Request(player, 0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct), 1);
 
         var oldSeason = Assert.Single(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct))[0];
@@ -159,9 +145,14 @@ public sealed class SeriaDecorationWireTests
         Assert.Empty(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct));
         await SelectAgain(player, ct);
         Assert.NotEqual(oldSeason, Assert.Single(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct))[0]);
-        Assert.Contains("本期材料不足", Notice(await Chat(player, "!deco use 0", ct)));
+        Assert.Equal(new byte[] { 0, 23 }, Ack(await Request(player, 0x0201, U16(oldMaterial), ct)));
         await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
-        AssertStage(await Chat(player, "!deco use 0", ct), 1);
+        // The previous season's pile, when it is still carried, keeps its own slot beside the new one.
+        var carried = (await server.QueryAsync("""
+            SELECT slot_index FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
+            """, ct)).Select(row => checked((ushort)(long)row[0]!)).ToArray();
+        var current = carried.Length == 1 ? carried[0] : Assert.Single(carried, slot => slot != oldMaterial);
+        AssertStage(await Request(player, 0x0201, U16(current), ct), 1);
 
         async Task Refresh(EventChange change, int expected)
         {
@@ -199,17 +190,13 @@ public sealed class SeriaDecorationWireTests
     private static void AssertStage(IEnumerable<WireFrame> frames, int stage) =>
         Assert.Contains(frames, frame => frame.Is(0, 0x01C4) && frame.Body.SequenceEqual(U16((ushort)stage)));
 
-    private static string Notice(IEnumerable<WireFrame> frames) =>
-        Encoding.UTF8.GetString(Assert.Single(frames, frame => frame.Is(0, 0x01F7)).Body[5..]);
-
-    private static Task<WireFrame[]> Chat(WireClient client, string line, CancellationToken ct)
+    private static async Task<ushort> MaterialSlot(CharacterizationHost server, CancellationToken ct)
     {
-        var text = Encoding.ASCII.GetBytes(line);
-        var body = new byte[11 + text.Length];
-        body[0] = 3;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), text.Length);
-        text.CopyTo(body.AsSpan(11));
-        return Request(client, 0x0011, body, ct);
+        var row = Assert.Single(await server.QueryAsync("""
+            SELECT slot_index,count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
+            """, ct));
+        Assert.Equal(1L, row[1]);
+        return checked((ushort)(long)row[0]!);
     }
 
     private static async Task Claim(WireClient client, long attachment, CancellationToken ct)

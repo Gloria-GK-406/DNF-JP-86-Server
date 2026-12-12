@@ -18,7 +18,6 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.LuckyBalloon;
 using Dfo.Server.Protocol.Game.Mailbox;
-using Dfo.Server.Protocol.Game.SendChat;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -122,8 +121,7 @@ public sealed class LuckyBalloonTests
         await server.ReturnFromBalloonClearAsync();
         Assert.Equal(0, Board(server.SelectedFrames).Darts.Sum());
         await server.SeedBalloonDartsAsync();
-        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon ui"), 12);
-        Assert.Equal(new byte[] { 0, 0, 0, 0, 16, 0, 0, 0 }, Body(server.SelectedFrames, 0, 0x04B0));
+        await server.ReconnectBalloonPlayerAsync();
         var earned = Board(server.SelectedFrames);
         Assert.Equal(new[] { 16, 16, 16, 16 }, earned.Darts);
         Assert.Equal(entry.Cells, earned.Cells);
@@ -139,19 +137,15 @@ public sealed class LuckyBalloonTests
         Assert.InRange(first.Popped, 1, 17);
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 14, fresh: false);
         Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
-        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), 15);
-        Assert.Equal(first.Cells, Board(server.SelectedFrames).Cells);
-        Assert.Equal(first.Darts, Board(server.SelectedFrames).Darts);
 
         await server.ReconnectBalloonPlayerAsync();
         Assert.Equal(first.Cells, Board(server.SelectedFrames).Cells);
+        Assert.Equal(first.Darts, Board(server.SelectedFrames).Darts);
         ushort sequence = 20;
         for (var color = 0; color < 4; color++)
             while (Board(server.SelectedFrames).Cells.Any(cell => cell % 10 == color && cell / 10 % 10 == 0))
             {
-                var wire = color == 0 ? (ushort)0x0011 : (ushort)0x04D9;
-                await server.DispatchBalloonFrameAsync(wire,
-                    color == 0 ? Chat("!balloon 1") : NativeAction(color), sequence++);
+                await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(color), sequence++);
                 Assert.InRange(sequence, (ushort)20, (ushort)84);
                 Assert.NotEmpty(Body(server.SelectedFrames, 0, 0x01F7));
             }
@@ -180,13 +174,13 @@ public sealed class LuckyBalloonTests
         Assert.Equal(next.Cells, Board(server.SelectedFrames).Cells);
 
         server.Now = server.Now.AddDays(1);
-        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), sequence++);
+        await server.ReconnectBalloonPlayerAsync();
         var nextDay = Board(server.SelectedFrames);
         Assert.Equal(new[] { 0, 0, 0, 0 }, nextDay.Darts);
         Assert.Equal(next.Cells, nextDay.Cells);
         Assert.Equal(1, nextDay.Resets);
         server.Now = server.Now.AddDays(2);
-        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), sequence++);
+        await server.ReconnectBalloonPlayerAsync();
         var nextWeek = Board(server.SelectedFrames);
         Assert.Equal(0, nextWeek.Resets);
         Assert.Equal(0, nextWeek.WeeklyClears);
@@ -250,16 +244,6 @@ public sealed class LuckyBalloonTests
         var body = Enumerable.Repeat((byte)0xA5, 22).ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), reset ? 1 : 0);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), color);
-        return body;
-    }
-
-    private static byte[] Chat(string text)
-    {
-        var encoded = Encoding.UTF8.GetBytes(text);
-        var body = new byte[11 + encoded.Length];
-        body[0] = 3;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), encoded.Length);
-        encoded.CopyTo(body, 11);
         return body;
     }
 }
@@ -327,9 +311,7 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         var metadata = new GameMessageMetadata(1, type, 0, sequence)
         { InboundOrdinal = ++balloonOrdinal, SequenceIsFresh = fresh };
-        IClientNetworkMessage message = type == 0x04D9
-            ? new LuckyBalloonDecoder().Decode(metadata, body)
-            : new SendChatDecoder().Decode(metadata, body);
+        var message = new LuckyBalloonDecoder().Decode(metadata, body);
         await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), message, default);
     }
 
