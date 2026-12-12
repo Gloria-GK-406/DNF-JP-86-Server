@@ -127,7 +127,16 @@ public static class Migrator
             [100] = connection => CharacterDatabaseSchema.DeclareDiceBoard(connection),
             [101] = connection => CharacterDatabaseSchema.DeclareAccountDailyCounters(connection, null),
             [102] = AddEquipmentDisjointRestriction,
+            [103] = AddCharacterSlots,
         };
+
+    private static void AddCharacterSlots(SqliteConnection connection)
+    {
+        if (Shape.HasColumn(connection, null, "accounts", "extra_character_slots")) return;
+        using var command = connection.CreateCommand();
+        command.CommandText = "ALTER TABLE accounts ADD COLUMN extra_character_slots INTEGER NOT NULL DEFAULT 0 CHECK(extra_character_slots BETWEEN 0 AND 8)";
+        command.ExecuteNonQuery();
+    }
 
     private static void AddEquipmentDisjointRestriction(SqliteConnection connection)
     {

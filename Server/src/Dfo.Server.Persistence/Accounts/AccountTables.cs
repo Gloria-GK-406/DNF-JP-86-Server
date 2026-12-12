@@ -16,6 +16,15 @@ namespace Dfo.Server.Persistence.Accounts;
 /// </remarks>
 internal sealed class SqliteAccountTable(SqliteDatabase database) : IAccountTable
 {
+    public async ValueTask<int> ExtraCharacterSlotsAsync(AccountId accountId, CancellationToken cancellationToken) =>
+        await database.ReadFirstAsync("SELECT extra_character_slots FROM accounts WHERE account_id=@aid",
+            p => p.AddWithValue("@aid", accountId.Value), reader => (object)reader.GetInt32(0), cancellationToken)
+            .ConfigureAwait(false) is int value ? value : 0;
+
+    public ValueTask<int> TrySetExtraCharacterSlotsAsync(AccountId accountId, int expected, int next, CancellationToken cancellationToken) =>
+        database.ExecuteAsync("UPDATE accounts SET extra_character_slots=@next WHERE account_id=@aid AND extra_character_slots=@expected",
+            p => { p.AddWithValue("@aid", accountId.Value); p.AddWithValue("@next", next); p.AddWithValue("@expected", expected); }, cancellationToken);
+
     public async ValueTask<int?> FindSeriaLuckAsync(AccountId accountId, CancellationToken cancellationToken) =>
         await database.ReadFirstAsync("SELECT seria_luck_value FROM accounts WHERE account_id=@aid",
             p => p.AddWithValue("@aid", accountId.Value), reader => (object)reader.GetInt32(0), cancellationToken)

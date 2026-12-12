@@ -290,3 +290,7 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ContentStatic / Confirmed**。现行 dev PVF 的赛丽亚房间地图已有湍流 1125。其 NPC 定义声明 `[open visible event] 286`，菜单余次读取 DGN6004。
 
 **CurrentImplementation**。托管活动开放时在 `0x006C` 投影原生事件 286 的无详情行，停用时从活动列表移除该行。余次走共用 [0x049A](NOTI-0x049A.md#538-史诗之路) 编码，关闭刷新发送 0。静态 NPC 点位仍由 PVF 提供。自动验证覆盖在线启停的服务端投影，当前 A21 客户端何时重算实体显隐待实机确认。[实机路径](../../../Document/tasks/a21-activity-538/README.md#实机步骤)
+
+## 新年礼盒显隐（2026-12-12）
+
+**ClientStatic / ContentStatic**。商城 +0x24 为 100 的商品通过 VA 00B1B74F–00B1B762 查询活动表中的 132。缺少该 ID 时商品不入列，命中后还要满足其他条件。**ClientVerified**。1123 选角时追加无详情 132，三款礼盒均可见；移除并回选后同页均消失。未验证在线刷新。 [两份镜像与 PVF 复核](../../patterns/data/probes/a21-cerashop-columns-20261113.md)。

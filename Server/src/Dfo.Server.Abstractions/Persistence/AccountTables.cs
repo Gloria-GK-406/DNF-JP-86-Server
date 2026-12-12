@@ -28,6 +28,9 @@ public sealed record AccountLotteryRow(int ItemTemplateId, int RewardIndex);
 /// </remarks>
 public interface IAccountTable
 {
+    ValueTask<int> ExtraCharacterSlotsAsync(AccountId accountId, CancellationToken cancellationToken);
+    ValueTask<int> TrySetExtraCharacterSlotsAsync(AccountId accountId, int expected, int next, CancellationToken cancellationToken);
+
     ValueTask<int?> FindSeriaLuckAsync(AccountId accountId, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This account table cannot read Seria luck.");
     ValueTask<int> TrySetSeriaLuckAsync(AccountId accountId, int expected, int next, CancellationToken cancellationToken) =>

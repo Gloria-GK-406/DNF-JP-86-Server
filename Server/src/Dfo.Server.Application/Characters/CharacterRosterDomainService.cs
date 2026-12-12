@@ -10,6 +10,7 @@ namespace Dfo.Server.Application.Characters;
 
 internal sealed class CharacterRosterDomainService(
     ICharacterRepository characterRepository,
+    CharacterSlotDomainService slots,
     ICharacterCreationRuleService creationRules,
     Dfo.Server.Abstractions.Initialization.IInitializationDomainService initialization,
     ICharacterRenameDomainService rename)
@@ -23,7 +24,7 @@ internal sealed class CharacterRosterDomainService(
             accountId,
             cancellationToken).ConfigureAwait(false);
         return new AccountCharacterRoster(
-            accountId, creationRules.AccountSlotLimit, characters);
+            accountId, await slots.LimitAsync(accountId, cancellationToken).ConfigureAwait(false), characters);
     }
 
     /// <remarks>
@@ -45,7 +46,7 @@ internal sealed class CharacterRosterDomainService(
             drawn.Add(character with { RenameSource = source });
         }
         return new AccountCharacterRoster(
-            accountId, creationRules.AccountSlotLimit, drawn);
+            accountId, await slots.LimitAsync(accountId, cancellationToken).ConfigureAwait(false), drawn);
     }
 
     public async ValueTask<ActiveCharacterState> LoadForSelectionAsync(
@@ -111,7 +112,7 @@ internal sealed class CharacterRosterDomainService(
         uint destinationPosition,
         CancellationToken cancellationToken)
     {
-        var slotLimit = creationRules.AccountSlotLimit;
+        var slotLimit = await slots.LimitAsync(accountId, cancellationToken).ConfigureAwait(false);
         if (sourcePosition == destinationPosition || sourcePosition >= slotLimit || destinationPosition >= slotLimit)
             return false;
 
@@ -147,7 +148,7 @@ internal sealed class CharacterRosterDomainService(
         var repository = characterRepository;
         var existing = await repository.ListByAccountAsync(accountId, cancellationToken)
             .ConfigureAwait(false);
-        if (existing.Count >= creationRules.AccountSlotLimit)
+        if (existing.Count >= await slots.LimitAsync(accountId, cancellationToken).ConfigureAwait(false))
         {
             return new CharacterCreationResult(CharacterCreationStatus.NoFreeSlot, null);
         }

@@ -172,6 +172,7 @@ public sealed class CeraShopPurchaseTests
     [InlineData(100041,22,7,1180)]
     [InlineData(100058,27,3,1080)]
     [InlineData(100059,27,7,1680)]
+    [InlineData(100205,29,30,780)]
     [InlineData(292736,84,3,790)]
     [InlineData(292738,84,15,1290)]
     [InlineData(102234,97,7,600)]
@@ -245,7 +246,7 @@ public sealed class CeraShopPurchaseTests
         shop.Host.Sql("UPDATE accounts SET cera=779,token_cera=0,happy_token_cera=0");
         Assert.Equal(CeraShopRejection.InsufficientFunds,(await shop.Buy(CeraShopTestContent.Entry(100039))).Rejection);
         shop.Host.Sql("UPDATE accounts SET cera=100000");
-        foreach(var product in new[]{100043,100061,102232})
+        foreach(var product in new[]{100043,100061,100122,102232,292735})
             Assert.Null((await shop.Buy(CeraShopTestContent.Entry(product))).Receipt);
         Assert.Equal(100000,shop.Cera);
         Assert.Equal(0,shop.Host.Scalar("SELECT COUNT(*) FROM account_premiums"));

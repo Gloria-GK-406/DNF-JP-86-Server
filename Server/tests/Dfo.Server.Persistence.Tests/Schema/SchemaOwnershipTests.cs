@@ -51,7 +51,7 @@ public sealed class SchemaOwnershipTests
 
         // Counted rather than sampled: naming a handful of tables would stay green while forty of
         // the declarations went missing.
-        Assert.Equal(215, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(216, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains("event_dice_board(account_id:INTEGER,bonus_session:TEXT,game_day:INTEGER,laps:INTEGER,position:INTEGER,season_id:TEXT,turn:INTEGER,used_rolls:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("event_fatigue_reward(account_id:INTEGER,day:INTEGER,points:INTEGER,recipient_id:INTEGER,season_id:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("event_lucky_pick_draws(", shape, StringComparison.Ordinal);
@@ -132,6 +132,8 @@ public sealed class SchemaOwnershipTests
         Assert.Contains("items(", shape, StringComparison.Ordinal);
         Assert.Contains("item_slots(", shape, StringComparison.Ordinal);
         Assert.Contains("accounts(", shape, StringComparison.Ordinal);
+        Assert.Contains("extra_character_slots:INTEGER", shape, StringComparison.Ordinal);
+        Assert.Contains("account_daily_counters(", shape, StringComparison.Ordinal);
         Assert.Contains("account_purchase_restrictions(account_id:INTEGER,end_time:INTEGER,restriction_id:INTEGER)", shape, StringComparison.Ordinal);
         Assert.DoesNotContain("login_tickets(", shape, StringComparison.Ordinal);
         Assert.Contains("character_active_quests(", shape, StringComparison.Ordinal);
@@ -186,6 +188,34 @@ public sealed class SchemaOwnershipTests
             {
                 // A file the runtime still holds is left for the temp directory to reap.
             }
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public void Existing_accounts_start_without_extra_character_slots_after_v103_upgrade()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"dfo-slots-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE accounts(account_id INTEGER PRIMARY KEY, cera INTEGER NOT NULL);
+                INSERT INTO accounts VALUES(42, 2900);
+                PRAGMA user_version=103;
+                """;
+            command.ExecuteNonQuery();
+            HandWrittenShape.Adopt(path);
+            command.CommandText = "SELECT extra_character_slots FROM accounts WHERE account_id=42 AND cera=2900";
+            Assert.Equal(0L, command.ExecuteScalar());
+            command.CommandText = "UPDATE accounts SET extra_character_slots=9";
+            Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

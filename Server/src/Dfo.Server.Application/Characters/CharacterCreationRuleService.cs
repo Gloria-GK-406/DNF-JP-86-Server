@@ -37,7 +37,14 @@ internal sealed class CharacterCreationRuleService(
     /// </remarks>
     private const byte EquipmentKind = 1;
 
+    /// <summary>The capacity slot expansion tickets may raise an account to.</summary>
+    /// <remarks>The ceiling recorded for the slot kit, item 2660239 (see Document/tasks/cera-shop-rejected-purchases/closing.md).</remarks>
+    private const int MaximumSlotLimit = 40;
+
     public ushort AccountSlotLimit => 32;
+
+    public bool CanExpandSlots(int extraSlots, int count) =>
+        count > 0 && extraSlots >= 0 && count <= MaximumSlotLimit - AccountSlotLimit - extraSlots;
 
     public bool IsKnownJob(byte job) => job <= MaxJobId;
 

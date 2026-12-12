@@ -1,0 +1,26 @@
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.Inventory;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Application.Tests.Inventory;
+public sealed class SeaHeroCeraShopTests
+{
+    [Fact]
+    public async Task Purchases()
+    {
+        foreach (var product in Enumerable.Range(3604,10))
+        {
+            using var shop = new CeraShopFixture(useArchive:true);
+            var entry = await CeraShopRejectedCategoryTests.CartEntryAsync(shop, product);
+            var selection = Assert.Single(entry.Selections);
+            var result = await shop.Buy(entry);
+            Assert.True(result.Receipt is not null, $"{product}: {result.Rejection}: {result.Detail}");
+            Assert.Equal(91200, shop.Cera);
+            Assert.Equal(0, shop.Host.Count(29));
+            Assert.Equal(100, shop.Host.Count(8));
+            Assert.Equal(1, shop.Host.Count(7253));
+            Assert.Equal(1, shop.Host.Count(26070));
+            Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM account_premiums WHERE premium_type=16"));
+        }
+    }
+}
