@@ -1176,11 +1176,11 @@ public sealed class GuildDomainTests : IDisposable
             { RepeatBonus = new(102, 2, 10) };
         var settledAt = clock.Now.AddMinutes(1);
         var mail = new List<ItemDeliveryGrant>();
-        var delivery = TestRequired.Absent<IItemDeliveryDomainService>((_, args) =>
+        var delivery = TestRequired.Absent<IItemDeliveryDomainService>((method, args) =>
         {
+            Assert.Equal(nameof(IItemDeliveryDomainService.GrantByMailAsync), method.Name);
             mail.Add(Assert.Single((IReadOnlyList<ItemDeliveryGrant>)args![2]!));
-            Assert.Equal(ItemDeliveryMode.MailOnly, args[5]);
-            Assert.Equal(settledAt.AddDays(30), ((ItemDeliveryOptions)args[6]!).MailExpiresAt);
+            Assert.Equal(settledAt.AddDays(30), Assert.IsType<ItemDeliveryOptions>(args[5]).MailExpiresAt);
             return ValueTask.FromResult(new ItemDeliveryReceipt([], [1], 1));
         });
         var service = new GuildDungeonDomainService(new(TestRequired.Absent<IGuildDungeonContentSource>((_, _) => catalog)),
