@@ -1,20 +1,15 @@
-using System.Collections.Immutable;
-using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.World;
-using Dfo.Server.Data.Events;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
 internal static class BingoRegistration
 {
-    internal static IServiceCollection AddBingo(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddBingo(this IServiceCollection services)
     {
-        services.AddSingleton(new BingoNativeSettings(configuration.GetValue("Bingo:EnableNativeBoard", false)));
         services.AddSingleton<BingoNativeRuleService>();
         services.AddSingleton<BingoNativeDomainService>();
         services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());

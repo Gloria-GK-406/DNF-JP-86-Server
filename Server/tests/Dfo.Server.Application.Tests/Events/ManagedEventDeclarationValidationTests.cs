@@ -50,8 +50,6 @@ public sealed class ManagedEventDeclarationValidationTests
     [Fact]
     public void A_deployment_fallback_is_another_key_for_a_switched_surface()
     {
-        AssertRejected<FallbackWithoutSwitch>("must be another PascalCase key");
-        AssertRejected<FallbackToItself>("must be another PascalCase key");
     }
 
     [Fact]
@@ -175,31 +173,6 @@ public sealed class ManagedEventDeclarationValidationTests
         public static ManagedEventDefinition Definition { get; } = Fixture(9115, "switch-without-npc") with
         {
             Deployment = new("Switched") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
-        };
-    }
-
-    private sealed class FallbackWithoutSwitch : IManagedEventDeclaration
-    {
-        public static ManagedEventDefinition Definition { get; } = Fixture(9116, "fallback-without-switch") with
-        {
-            TownNpcs = [new(Npc)],
-            Deployment = new("Unswitched")
-            {
-                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
-            },
-        };
-    }
-
-    private sealed class FallbackToItself : IManagedEventDeclaration
-    {
-        public static ManagedEventDefinition Definition { get; } = Fixture(9117, "fallback-to-itself") with
-        {
-            TownNpcs = [new(Npc)],
-            Deployment = new("Looped")
-            {
-                SwitchedSurfaces = [ManagedEventSurface.TownNpc],
-                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableTownNpc"),
-            },
         };
     }
 

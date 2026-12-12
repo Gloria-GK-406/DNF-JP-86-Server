@@ -58,17 +58,7 @@ public sealed record ManagedEventDeployment(string Section)
 {
     public ImmutableArray<ManagedEventSurface> SwitchedSurfaces { get; init; } = [];
 
-    /// <summary>
-    /// A switch left unset takes the value of this sibling key in the same section, for a mode that needs the surface,
-    /// such as a native board that cannot work without its NPC.
-    /// </summary>
-    public ImmutableDictionary<ManagedEventSurface, string> Fallbacks { get; init; } =
-        ImmutableDictionary<ManagedEventSurface, string>.Empty;
-
     public string SwitchKey(ManagedEventSurface surface) => $"{Section}:Enable{surface}";
-
-    public string? FallbackKey(ManagedEventSurface surface) =>
-        Fallbacks.TryGetValue(surface, out var name) ? $"{Section}:{name}" : null;
 }
 
 /// <summary>

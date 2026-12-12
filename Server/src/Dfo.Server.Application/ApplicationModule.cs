@@ -129,7 +129,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddPcRoomTimePoint();
         services.AddFatigueReward();
         services.AddFarm();
-        services.AddBingo(configuration);
+        services.AddBingo();
         services.AddSeriaCommission();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(

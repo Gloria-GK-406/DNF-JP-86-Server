@@ -421,6 +421,7 @@ internal static class CharacterDatabaseSchema
                 ON event_recommended_clear_runs(season_id, character_id, day);
             """]);
 
+    // Kept for schema compatibility only: no runtime code reads or writes the former chat fishing ledger.
     internal static void DeclareFishing(SqliteConnection connection, SqliteTransaction? transaction = null) =>
         Apply(connection, transaction, ["""
             CREATE TABLE IF NOT EXISTS event_fishing_day(
@@ -846,6 +847,7 @@ internal static class CharacterDatabaseSchema
         ]);
     }
 
+    // Kept for schema compatibility only: no runtime code reads or writes the former chat board progress.
     internal static void DeclareBingoProgress(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
         Apply(connection, transaction,

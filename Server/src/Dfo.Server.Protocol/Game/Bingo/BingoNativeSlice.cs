@@ -10,7 +10,6 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
-using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.Bingo;
 
@@ -112,7 +111,7 @@ internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks, bool Sho
 
 internal static class BingoNativeFrames
 {
-    internal const string ClaimHint = "数字解密已达成八线。请领取棋盘奖励，也可在附近聊天输入 !bingo claim。";
+    internal const string ClaimHint = "数字解密已达成八线。请领取棋盘奖励。";
 
     internal static IGameServerMessage[] Opened(BingoNativeResult result) =>
         result is { View: { } state, Status: BingoNativeStatus.Ok, Drawn: > 0 }

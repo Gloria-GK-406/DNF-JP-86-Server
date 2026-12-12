@@ -6,16 +6,16 @@ namespace Dfo.Server.Abstractions.Events;
 
 public sealed record FatigueRewardProgress(int Points, bool Claimed);
 
-public sealed record FatigueRewardState(bool Active, bool NativeWindow, int Required, FatigueRewardProgress Progress);
+public sealed record FatigueRewardState(bool Active, int Required, FatigueRewardProgress Progress);
 
-public enum FatigueRewardClaimStatus { Claimed, Closed, OutsideTown, InsufficientFatigue, AlreadyClaimed, ChatOnly }
+public enum FatigueRewardClaimStatus { Claimed, Closed, OutsideTown, InsufficientFatigue, AlreadyClaimed }
 
 public sealed record FatigueRewardClaim(FatigueRewardClaimStatus Status, FatigueRewardState State);
 
 public interface IFatigueRewardDomainService
 {
     ValueTask<FatigueRewardState> ReadAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
-    ValueTask<FatigueRewardClaim> ClaimAsync(SelectedSessionIdentity session, bool native, CancellationToken ct);
+    ValueTask<FatigueRewardClaim> ClaimAsync(SelectedSessionIdentity session, CancellationToken ct);
 }
 
 public interface IFatigueRewardPersistence

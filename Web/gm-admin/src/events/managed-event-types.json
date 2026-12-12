@@ -53,7 +53,7 @@
   },
   {
     "typeKey": "fatigue-reward",
-    "hasParameters": true
+    "hasParameters": false
   },
   {
     "typeKey": "fishing",

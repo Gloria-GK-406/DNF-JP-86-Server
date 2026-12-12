@@ -109,26 +109,6 @@ public sealed class ManagedEventDeclaredSurfaceTests
     }
 
     [Theory]
-    [InlineData(null, null, false)]
-    [InlineData(null, "true", true)]
-    [InlineData("false", "true", false)]
-    [InlineData("true", null, true)]
-    public async Task An_unset_switch_takes_its_declared_fallback(string? own, string? fallback, bool shown)
-    {
-        var switched = new RegisteredManagedEvent(typeof(object), Placed(9001).Definition with
-        {
-            Deployment = new("Fixture")
-            {
-                SwitchedSurfaces = [ManagedEventSurface.TownNpc],
-                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
-            },
-        }, new object());
-        var settings = new Dictionary<string, string?> { ["Fixture:EnableTownNpc"] = own, ["Fixture:EnableNative"] = fallback };
-
-        Assert.Equal(shown ? 1 : 0, (await TownNpcs(new Towns(), [switched], settings).ReadDisplaysAsync(2, 2, null, At, default)).Count);
-    }
-
-    [Theory]
     [InlineData(false, false, 0)]
     [InlineData(true, false, 1)]
     [InlineData(false, true, 1)]

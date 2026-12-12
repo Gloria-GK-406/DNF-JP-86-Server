@@ -33,8 +33,7 @@ internal sealed class ManagedEventDeploymentSwitches(IConfiguration configuratio
 {
     public bool IsEnabled(ManagedEventDefinition definition, ManagedEventSurface surface) =>
         definition.Deployment is not { } deployment || !deployment.SwitchedSurfaces.Contains(surface)
-        || configuration.GetValue(deployment.SwitchKey(surface),
-            deployment.FallbackKey(surface) is { } fallback && configuration.GetValue(fallback, false));
+        || configuration.GetValue(deployment.SwitchKey(surface), false);
 }
 
 /// <summary>Dynamic <c>0x027F</c> placements declared by managed events (Document/TownEventNpcVisibility.md).</summary>

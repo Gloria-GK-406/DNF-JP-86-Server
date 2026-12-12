@@ -28,7 +28,6 @@ public sealed class FishingNativeWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = clock,
-            Settings = new Dictionary<string, string?> { ["Fishing:EnableNative"] = "true" },
             Decorate = services => services.Decorate<IItemDeliveryDomainService>(
                 (_, inner) => new InventoryCapacity(inner, () => fits)),
         }, ct);

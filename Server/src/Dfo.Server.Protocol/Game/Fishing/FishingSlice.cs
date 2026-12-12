@@ -13,7 +13,6 @@ using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
-using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.Fishing;
 
@@ -142,7 +141,7 @@ internal sealed class FishingCommandHandler(ISelectedSessionDomainService sessio
             var outcome = slot is { } target
                 ? await units.WriteAsync(execution, new("Fishing.Pond", [recipient]), async (unit, token) =>
                 {
-                    try { return new FishingPondOutcome(await fishing.FishNativeAsync(session, target, request.Automatic, now, token).ConfigureAwait(false)); }
+                    try { return new FishingPondOutcome(await fishing.FishAsync(session, target, request.Automatic, now, token).ConfigureAwait(false)); }
                     catch (ContainerAdditionException ex) when (ex.Reason == ContainerAdditionFailure.NoRoom)
                     {
                         unit.RequireRollback();
@@ -179,7 +178,7 @@ internal sealed class FishingCommandHandler(ISelectedSessionDomainService sessio
                 {
                     try
                     {
-                        var claim = await fishing.ClaimNativeBaitAsync(session, now, token).ConfigureAwait(false);
+                        var claim = await fishing.ClaimBaitAsync(session, now, token).ConfigureAwait(false);
                         return (claim.View, claim.Reward, NoRoom: false);
                     }
                     catch (ContainerAdditionException ex) when (ex.Reason == ContainerAdditionFailure.NoRoom)

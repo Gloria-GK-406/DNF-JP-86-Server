@@ -114,11 +114,6 @@ internal static partial class ManagedEventRegistration
                 throw new InvalidOperationException($"Repeated deployment switch in managed event '{key}'.");
             if (deployment.SwitchedSurfaces.Contains(ManagedEventSurface.TownNpc) && !placesNpcs)
                 throw new InvalidOperationException($"Managed event '{key}' switches town NPCs but places none.");
-            foreach (var (surface, name) in deployment.Fallbacks)
-                if (!deployment.SwitchedSurfaces.Contains(surface) || !SectionName().IsMatch(name)
-                    || name == $"Enable{surface}")
-                    throw new InvalidOperationException(
-                        $"Deployment fallback '{name}' of '{key}' must be another PascalCase key for a switched surface.");
         }
 
         void RequireContent(string kind, ImmutableArray<int> ids)
